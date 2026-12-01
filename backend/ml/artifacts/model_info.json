@@ -1,0 +1,300 @@
+{
+ "model_type": "RandomForestRegressor",
+ "hyperparameters": {
+  "n_estimators": 150,
+  "max_depth": 8,
+  "min_samples_leaf": 5,
+  "random_state": 42
+ },
+ "sklearn_version": "1.9.1",
+ "target": "delta_vwc",
+ "horizon_min": 167.0,
+ "n_features": 27,
+ "features": [
+  "response_eligible",
+  "pre_vwc",
+  "sensor_age_min",
+  "sensor_valid",
+  "pending_or_active",
+  "hours_since_irrigation",
+  "trend_vwc_h",
+  "source_remaining_l",
+  "unreserved_remaining_l",
+  "priority_level",
+  "other_zone_pre_vwc",
+  "other_zone_sensor_valid",
+  "other_zone_priority_level",
+  "forecast_rain_3h_mm",
+  "forecast_et0_3h_mm",
+  "forecast_et0_12h_mm",
+  "area_m2",
+  "root_depth_m",
+  "plant_demand_factor",
+  "doy_sin",
+  "doy_cos",
+  "hour_local",
+  "planned_volume_l",
+  "planned_duration_min",
+  "vwc_projected_3h",
+  "irrigation_gap",
+  "sensor_freshness"
+ ],
+ "training_ranges": {
+  "response_eligible": [
+   1.0,
+   1.0
+  ],
+  "pre_vwc": [
+   0.0642246642,
+   0.1146520147
+  ],
+  "sensor_age_min": [
+   30.0,
+   60.0
+  ],
+  "sensor_valid": [
+   1.0,
+   1.0
+  ],
+  "pending_or_active": [
+   0.0,
+   0.0
+  ],
+  "hours_since_irrigation": [
+   6.1833333333,
+   168.0
+  ],
+  "trend_vwc_h": [
+   -0.0073260073,
+   0.0041514042
+  ],
+  "source_remaining_l": [
+   9.9501499058,
+   100.0
+  ],
+  "unreserved_remaining_l": [
+   9.9501499058,
+   100.0
+  ],
+  "priority_level": [
+   1.0,
+   2.0
+  ],
+  "other_zone_pre_vwc": [
+   0.0642246642,
+   0.137973138
+  ],
+  "other_zone_sensor_valid": [
+   1.0,
+   1.0
+  ],
+  "other_zone_priority_level": [
+   1.0,
+   2.0
+  ],
+  "forecast_rain_3h_mm": [
+   0.0,
+   1.5594319372
+  ],
+  "forecast_et0_3h_mm": [
+   0.0,
+   3.7461626662
+  ],
+  "forecast_et0_12h_mm": [
+   0.4304036989,
+   11.3068758369
+  ],
+  "area_m2": [
+   5.0,
+   5.0
+  ],
+  "root_depth_m": [
+   0.25,
+   0.25
+  ],
+  "plant_demand_factor": [
+   0.9,
+   1.0
+  ],
+  "doy_sin": [
+   -0.999999422,
+   0.9999855507
+  ],
+  "doy_cos": [
+   -0.999979193,
+   0.9999907524
+  ],
+  "hour_local": [
+   0.0,
+   22.0
+  ],
+  "planned_volume_l": [
+   9.5,
+   45.0
+  ],
+  "planned_duration_min": [
+   10.0,
+   45.0
+  ],
+  "vwc_projected_3h": [
+   0.0616605617,
+   0.1196581195
+  ],
+  "irrigation_gap": [
+   0.25763888888750003,
+   7.0
+  ],
+  "sensor_freshness": [
+   0.01639344262295082,
+   0.03225806451612903
+  ]
+ },
+ "split_counts": {
+  "train": 601,
+  "validation": 264,
+  "test": 305,
+  "stress_test_unused": 103
+ },
+ "split_periods": {
+  "train": [
+   "2024-01-02 07:00:00",
+   "2024-12-30 09:00:00"
+  ],
+  "validation": [
+   "2025-01-01 14:00:00",
+   "2025-06-30 09:00:00"
+  ],
+  "test": [
+   "2025-06-30 21:00:00",
+   "2025-12-29 16:00:00"
+  ]
+ },
+ "validation_r2_selection_model": 0.9524879737156053,
+ "test_metrics": {
+  "r2": 0.9734245744919423,
+  "mae": 0.0011706904707767213,
+  "rmse": 0.0014885469601476058,
+  "mse": 2.215772052564678e-06
+ },
+ "baseline_mean_metrics": {
+  "r2": -1.400368913029304e-05,
+  "mae": 0.006462255567160744,
+  "rmse": 0.009131149799123285
+ },
+ "audit": {
+  "duplicate_feature_rows_across_splits": 0,
+  "temporal_split": true,
+  "post_decision_columns_dropped": true
+ },
+ "data_basis": "SIMULATION_SENSOR_NOT_FIELD_GROUND_TRUTH",
+ "feature_importance": [
+  {
+   "feature": "source_remaining_l",
+   "importance": 0.23579454752577547
+  },
+  {
+   "feature": "planned_volume_l",
+   "importance": 0.2354013400714578
+  },
+  {
+   "feature": "planned_duration_min",
+   "importance": 0.20727931586337858
+  },
+  {
+   "feature": "unreserved_remaining_l",
+   "importance": 0.18453897243723769
+  },
+  {
+   "feature": "forecast_et0_3h_mm",
+   "importance": 0.09662067515137822
+  },
+  {
+   "feature": "pre_vwc",
+   "importance": 0.018581003682651226
+  },
+  {
+   "feature": "trend_vwc_h",
+   "importance": 0.006681337211538551
+  },
+  {
+   "feature": "vwc_projected_3h",
+   "importance": 0.003492136916197161
+  },
+  {
+   "feature": "hour_local",
+   "importance": 0.0021146189053007107
+  },
+  {
+   "feature": "other_zone_pre_vwc",
+   "importance": 0.0021057749685668152
+  },
+  {
+   "feature": "doy_cos",
+   "importance": 0.0018307921373135435
+  },
+  {
+   "feature": "doy_sin",
+   "importance": 0.0017347426165921895
+  },
+  {
+   "feature": "forecast_et0_12h_mm",
+   "importance": 0.0013806607955348413
+  },
+  {
+   "feature": "hours_since_irrigation",
+   "importance": 0.001102302809036869
+  },
+  {
+   "feature": "irrigation_gap",
+   "importance": 0.0009513202406183442
+  },
+  {
+   "feature": "other_zone_priority_level",
+   "importance": 0.00015136418073522347
+  },
+  {
+   "feature": "priority_level",
+   "importance": 0.00013198472156816053
+  },
+  {
+   "feature": "plant_demand_factor",
+   "importance": 0.00010710976511862603
+  },
+  {
+   "feature": "response_eligible",
+   "importance": 0.0
+  },
+  {
+   "feature": "sensor_age_min",
+   "importance": 0.0
+  },
+  {
+   "feature": "sensor_valid",
+   "importance": 0.0
+  },
+  {
+   "feature": "pending_or_active",
+   "importance": 0.0
+  },
+  {
+   "feature": "other_zone_sensor_valid",
+   "importance": 0.0
+  },
+  {
+   "feature": "forecast_rain_3h_mm",
+   "importance": 0.0
+  },
+  {
+   "feature": "area_m2",
+   "importance": 0.0
+  },
+  {
+   "feature": "root_depth_m",
+   "importance": 0.0
+  },
+  {
+   "feature": "sensor_freshness",
+   "importance": 0.0
+  }
+ ]
+}

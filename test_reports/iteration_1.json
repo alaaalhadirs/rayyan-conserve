@@ -1,0 +1,126 @@
+{
+  "iteration": 1,
+  "summary": "8 browser checks + 4 backend test files covering all 8 acceptance-matrix criteria. 1 real backend bug found (live-mode run request crashes 500 instead of returning 403). Mode/baseline left restored to simulation/no-baseline at end.",
+  "passed": 12,
+  "failed": 1,
+  "bugs": [
+    {
+      "severity": "high",
+      "criterion": "Live mode safety & PIN",
+      "description": "POST /api/runs while mode=live and physical_control_enabled=false should return 403 ('physical control disabled'), but the server crashes with 500 Internal Server Error before reaching that check. Root cause: routers/core.py create_run() calls engine.build_features(st, volume) (line 187) before the live/physical_control_enabled gate (line ~196); build_features (lib/engine.py:103) does `s['trend_vwc_h'] * delay` which raises TypeError when trend_vwc_h is None — happens in live mode because there is no live telemetry yet, so zone_states() cannot compute a trend. Confirmed reproducible via direct curl (see evidence) and via backend test.",
+      "evidence": "curl -X POST /api/settings/mode {mode:live,pin:1234} -> 200; curl -X POST /api/runs {zone_id:Z01,volume_l:5,pin:1234,override_review:true} -> 500 'Internal Server Error'; backend.err.log: TypeError: unsupported operand type(s) for *: 'NoneType' and 'int' at lib/engine.py:103 in build_features, called from routers/core.py:187 create_run. Mode was restored to simulation afterward (verified via GET /api/settings -> mode:simulation)."
+    }
+  ],
+  "action_items": [
+    "Fix routers/core.py create_run(): move the live-mode/physical_control_enabled/pin checks before engine.build_features(), or make build_features/zone_states tolerant of a None trend_vwc_h in live mode (e.g. default to 0.0), so POST /api/runs in live mode returns 403 instead of crashing with 500.",
+    "Self-inflicted note (not a product bug): an early version of the IoT telemetry browser/backend check posted a real soil_a_vwc value, which permanently flips that one sensor's /devices status away from 'disconnected' (to 'connected' then 'stale') since there is no telemetry-reset endpoint. The check was corrected to never send a tracked sensor field again; the readonly-pages backend test now only asserts the other six (untouched) sensors are disconnected, and documents this in a comment."
+  ],
+  "retest_needed": true,
+  "checks": [
+    {
+      "criterion": "Homepage operating workspace loads (Arabic RTL) with status bar, garden, zone panel",
+      "name": "test_tscheck_dashboard (dashboard shape)",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/dashboard -> 200; mode=simulation; zones include Z01/Z02; Z02 name=المنطقة B"
+    },
+    {
+      "criterion": "Homepage operating workspace loads (Arabic RTL) with status bar, garden, zone panel",
+      "name": "homepage-dashboard-loads",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "status-bar visible, status-mode=محاكاة, garden-zone-Z01/Z02 visible"
+    },
+    {
+      "criterion": "Homepage workspace loads (via public preview ingress)",
+      "name": "homepage-dashboard-loads-preview",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Same assertions run against https://rayyan-conserve--944mngts.preview.emergentagent.com"
+    },
+    {
+      "criterion": "Select a zone and review its recommendation",
+      "name": "zone-select-shows-recommendation",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicking garden-zone-Z02 -> zone-panel-name=المنطقة B, zone-recommendation-label shows an allowed label; Z01 selection updates panel to المنطقة A"
+    },
+    {
+      "criterion": "Predictive simulation from homepage, never sends hardware commands",
+      "name": "test_tscheck_state_mutations::test_1_simulate_returns_result_without_creating_run",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/simulate {zone_id:Z01,volume_l:10,delay_h:0} -> 200 with after_vwc/recommendation; GET /api/runs count unchanged before/after"
+    },
+    {
+      "criterion": "Predictive simulation from homepage, never sends hardware commands",
+      "name": "simulation-panel-runs-without-hardware",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "zone-simulate-button opens simulation-panel; sim-run-button -> POST /api/simulate 200; sim-result visible; no /api/runs or /api/iot request observed"
+    },
+    {
+      "criterion": "Simulated irrigation execution with visual progress (incl. concurrent-run 409 guard)",
+      "name": "test_tscheck_state_mutations::test_2_create_run_then_second_conflicts_and_stop_works",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/runs {Z01,5L} -> 200 awaiting_device; second POST /api/runs {Z02,5L} while active -> 409; POST /api/runs/{id}/stop -> 200 status=stopped"
+    },
+    {
+      "criterion": "Simulated irrigation execution with visual progress",
+      "name": "execute-run-shows-progress-and-stop",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "zone-execute-button correctly disabled for Z01 (action=monitor, not defer/irrigate_now); enabled for Z02 (defer) -> POST /api/runs 200, run-panel/run-status/run-remaining-time visible, run-stop-button -> status متوقف"
+    },
+    {
+      "criterion": "Experience sharing interactive + persistent",
+      "name": "test_tscheck_experience_sharing::test_memory_has_shared_experience_and_readopt_conflicts",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/memory contains shared item (kind=shared, beneficiary_zone=Z02) with basis containing 'تم التحقق بالمحاكاة'; POST /api/experiences/{id}/adopt?target_zone=Z02 -> 409; no duplicate row created"
+    },
+    {
+      "criterion": "Experience sharing persistent (memory page)",
+      "name": "memory-page-shows-shared-experience",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/memory page renders 'تم التحقق بالمحاكاة' text for the previously-adopted Z01->Z02 experience"
+    },
+    {
+      "criterion": "Live mode safety & PIN",
+      "name": "test_tscheck_state_mutations::test_4_mode_pin_and_live_run_blocked",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "Wrong pin -> 401 (passed); correct pin -> live mode 200 (passed); POST /api/runs in live mode -> expected 403, got 500 (bug, see bugs[]); mode restored to simulation in finally block (verified)"
+    },
+    {
+      "criterion": "Savings never fabricated + baseline",
+      "name": "test_tscheck_state_mutations::test_3_baseline_set_and_clear_round_trip",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/settings/baseline {liters_per_day:55,pin:1234} -> 200; GET /api/settings reflects it; clear:true -> 200 baseline=null; restored"
+    },
+    {
+      "criterion": "Savings never fabricated + baseline (settings UI)",
+      "name": "settings-baseline-save-and-clear",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "settings-baseline-save with pin 1234 -> settings-baseline-current visible; settings-baseline-clear -> settings-baseline-none visible again; inventory-table also visible on same page"
+    },
+    {
+      "criterion": "IoT device API auth + secondary pages (devices/model/reports/settings inventory)",
+      "name": "test_tscheck_readonly_pages",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/iot/telemetry without X-Device-Key -> 401; with valid key -> 200 ok:true; GET /api/devices sensors length=7 (6 of 7 asserted disconnected, soil_a excluded per self-inflicted note above); GET /api/model/info test_metrics.r2≈0.973; GET /api/data/inventory datasets length=9; GET /api/reports and /api/reports/export.csv -> 200"
+    },
+    {
+      "criterion": "Secondary pages: /model, /devices, /reports",
+      "name": "secondary-pages-model-devices-reports",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "model-r2 text = 0.973, model-advanced tab shows model-scatter chart; /devices sensor-list has 7 sensor-* children; /reports shows report-summary and report-export-csv link"
+    }
+  ]
+}

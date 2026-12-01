@@ -1,0 +1,194 @@
+{
+  "theme": "light",
+  "direction": "rtl",
+  "font_family": {
+    "primary": "Tajawal, sans-serif",
+    "mono": "'IBM Plex Mono', monospace"
+  },
+  "typography": {
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "rules": {
+      "headings": "Tajawal font-bold tracking-tight text-forest",
+      "body": "Tajawal font-normal text-forest leading-relaxed",
+      "numbers_and_metrics": "'IBM Plex Mono' font-medium tabular-nums tracking-normal",
+      "subheading_gap": "max 2 tailwind steps difference"
+    }
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#f5f7ef",
+        "on_bg": "#173f2a",
+        "on_bg_muted": "#4b6b5e",
+        "roles": {
+          "border": "#e2e8d8",
+          "link": "#1f6337",
+          "error": "#b91c1c",
+          "success": "#287844",
+          "warning": "#b45309"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#ffffff",
+        "on_bg": "#173f2a",
+        "on_bg_muted": "#4b6b5e",
+        "roles": {
+          "border": "#e2e8d8",
+          "hover_bg": "#ebf4de",
+          "active_bg": "#dbe9c8",
+          "accent_badge": "#ebf6f9"
+        }
+      },
+      {
+        "name": "meadow_card",
+        "kind": "solid",
+        "bg": "#ebf4de",
+        "on_bg": "#173f2a",
+        "on_bg_muted": "#287844",
+        "roles": {
+          "border": "#d3e4bc"
+        }
+      },
+      {
+        "name": "water_card",
+        "kind": "solid",
+        "bg": "#ebf6f9",
+        "on_bg": "#0b2a5b",
+        "on_bg_muted": "#1e6b7b",
+        "roles": {
+          "border": "#c9e6ed"
+        }
+      },
+      {
+        "name": "earth_card",
+        "kind": "solid",
+        "bg": "#f5efe3",
+        "on_bg": "#173f2a",
+        "on_bg_muted": "#6b583e",
+        "roles": {
+          "border": "#e5d9c5"
+        }
+      },
+      {
+        "name": "sidebar_inverse",
+        "kind": "solid",
+        "bg": "#173f2a",
+        "on_bg": "#f5f7ef",
+        "on_bg_muted": "#96b4a3",
+        "roles": {
+          "active_item_bg": "#1f6337",
+          "hover_item_bg": "#224d36",
+          "border": "#28513b"
+        }
+      },
+      {
+        "name": "zone_state_target",
+        "kind": "solid",
+        "bg": "#ebf4de",
+        "on_bg": "#173f2a",
+        "on_bg_muted": "#287844"
+      },
+      {
+        "name": "zone_state_amber",
+        "kind": "solid",
+        "bg": "#fef3c7",
+        "on_bg": "#78350f",
+        "on_bg_muted": "#92400e"
+      },
+      {
+        "name": "zone_state_critical",
+        "kind": "solid",
+        "bg": "#fee2e2",
+        "on_bg": "#7f1d1d",
+        "on_bg_muted": "#b91c1c"
+      },
+      {
+        "name": "zone_state_irrigating",
+        "kind": "solid",
+        "bg": "#ebf6f9",
+        "on_bg": "#0b2a5b",
+        "on_bg_muted": "#1e6b7b"
+      },
+      {
+        "name": "zone_state_nodata",
+        "kind": "solid",
+        "bg": "#f3f4f6",
+        "on_bg": "#1f2937",
+        "on_bg_muted": "#4b5563"
+      }
+    ],
+    "accent": "#287844",
+    "on_accent": "#ffffff",
+    "water_accent": "#1e6b7b",
+    "on_water_accent": "#ffffff",
+    "destructive": "#b91c1c",
+    "on_destructive": "#ffffff"
+  },
+  "entry_surfaces": {
+    "/": "single operating workspace — top status bar, 2-zone isometric interactive garden + contextual zone decision panel, execution progress strip, water conservation tracker, experience sharing flow stepper, history timeline and alerts",
+    "/memory": "system memory log & experience database — knowledge cards, filter by zone & crop, verified simulation tags",
+    "/model": "ai irrigation model inspector — toggle simple executive view vs advanced technical telemetry with actual vs predicted curves & metrics",
+    "/reports": "water & operational reports — date range picker, consumption breakdown table, CSV download",
+    "/devices": "iot hardware & sensors hub — zone sensor status list, telemetry stream, API contract viewer",
+    "/settings": "system configuration — zone parameters, water budget & baseline setup, safety rules, CSV/Excel import with preview, PIN lock"
+  },
+  "assets": {
+    "logo_url": "https://customer-assets-agu9un31.emergentagent.net/job_c700767a-1159-4904-b335-5db1ed4ca0b0/artifacts/70406d6229c248d7_Corrected%20RAYYAN%20logo%20wordmark.png",
+    "brand_name_ar": "ريّان",
+    "brand_tagline_ar": "المنصة الذكية لإدارة وترشيد مياه الري"
+  },
+  "design_rules": {
+    "philosophy": "Simplicity. Clarity. Usability. Operator understands situation + recommended action within 5 seconds. Clean environmental operations workstation.",
+    "anti_patterns": [
+      "No excessive gradients or neon glowing overlays",
+      "No heavy glassmorphism (use crisp solid cards with 1px border #e2e8d8)",
+      "Never rely on color alone for zone states (always accompany with Arabic text badges and icon indicators)",
+      "No generic centered landing page layouts; homepage is an actionable operational command workspace",
+      "No decorative emojis for operational UI icons (use clean Lucide icons)",
+      "No universal transition: all (specify transition: opacity 0.2s, transform 0.2s)"
+    ],
+    "visual_enhancers": {
+      "garden_svg": "Custom 2.5D isometric SVG representation of Zone A (أشجار نخيل / حمضيات) and Zone B (مسطحات خضراء / شجيرات) with dynamic soil tint, animated water ripple / sprinkler spray on active irrigation, and pulsing dotted connection path during experience transfer simulation",
+      "status_indicators": "Solid crisp badges with distinct background tints and high-contrast text",
+      "data_typography": "Always use 'IBM Plex Mono' for liters, flow rates (L/min), moisture percentages (%), countdowns, and financial or water savings"
+    }
+  },
+  "grids_and_layouts": {
+    "app_shell": "Right-side Arabic navigation bar (w-64 desktop, collapsable) with #173f2a dark forest background + #f5f7ef page background main area",
+    "homepage_grid": "Grid layout: Top full-width compact status bar -> 12-column workspace with 7-column Interactive Isometric Garden + 5-column Contextual Zone Decision & Execution Panel -> Lower 2-column split (Water Conservation Strip & Sharing Stepper / Simulation Bar / History & Alerts)",
+    "dialogs_and_drawers": "Gemini Assistant unobtrusive right/bottom drawer, Experience Sharing modal stepper with 4 distinct stages (إشعار -> مراجعة ومقارنة -> محاكاة بصرية وتجربة -> اعتماد في ذاكرة النظام)"
+  },
+  "motion": {
+    "reduced_motion": "prefers-reduced-motion respected everywhere",
+    "irrigation_animation": "SVG water droplet particles & sprinkler oscillating arc with subtle CSS animation",
+    "sharing_transfer_animation": "SVG dashed trajectory line with moving glow pulse from Zone A to Zone B",
+    "interactive_cards": "Hover subtle lift (translate-y -1px) and border highlight"
+  },
+  "accessibility": {
+    "wcag_level": "WCAG AA (minimum 4.5:1 text contrast for all body copy and badges)",
+    "rtl_support": "dir='rtl' on root container, correct mirroring of icons, progress bars, and timelines",
+    "data_testids": "Mandatory on all interactive controls, buttons, switches, zone selectors, simulation controls, and modals"
+  },
+  "instructions_to_main_agent": [
+    "Load Tajawal font via Google Fonts or CSS in index.html, pair with IBM Plex Mono for numeric metrics",
+    "Use the exact extracted RAYYAN palette: background #f5f7ef, forest #173f2a, leaf #287844, leaf-deep #1f6337, meadow #ebf4de, moss #4b6b5e, water #79b6c7, water-deep #1e6b7b, water-soft #ebf6f9, earth-soft #f5efe3, navy #0b2a5b, border #e2e8d8, destructive #b91c1c",
+    "Construct the 2-zone interactive isometric garden using clean vector SVG in React with clickable Zone A & Zone B polygons, soil moisture color maps, sprinkler animation toggles, and animated experience transfer arcs",
+    "Implement the 9 execution states accurately: جاهز للتنفيذ، بانتظار استجابة الجهاز، قيد التنفيذ، متوقف، مكتمل، بانتظار التحقق، تم التحقق، تعذر التنفيذ، إيقاف طارئ",
+    "Implement the 5 zone recommendations: ري الآن / تأجيل الري / لا حاجة للري حاليًا / بيانات غير كافية / توصية تحتاج مراجعة, with expandable «كيف اتخذ ريّان هذا القرار؟» rationale drawer",
+    "Include full simulation controls (play/pause/reset/speed slider) with distinct simulation time clock",
+    "Support complete experience sharing walkthrough modal with visual transfer in the garden and final tag «تجربة ناجحة — تم الحفظ إلى ذاكرة النظام» with «تم التحقق بالمحاكاة»",
+    "Ensure all secondary pages (Memory, Model, Reports, Devices, Settings) are fully realized and connected via React Router",
+    "Ensure Sonner toasts are used for feedback and all interactive elements carry data-testid attributes"
+  ]
+}

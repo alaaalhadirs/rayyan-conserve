@@ -1,0 +1,125 @@
+{
+  "iteration": 2,
+  "summary": "Retest: previously-reported live-mode 500 bug is FIXED (verified by curl and backend test). Re-ran full backend suite (13 passed) and all 8 pre-existing browser checks (3 failed on first re-run due to a test-script click-target issue, not an app bug -- fixed and all now pass). Added 3 new artifacts for the new garden-UI criteria from this briefing (irrigate-from-garden execution, pump-power setting round trip, mobile stacking). All 11 checks now pass. State restored: mode=simulation, baseline=null, pump_power_w=35.",
+  "passed": 16,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [
+    "No application bugs found this iteration. The 3 transient browser-check failures on first rerun (zone-select-shows-recommendation, simulation-panel-runs-without-hardware, execute-run-shows-progress-and-stop) were caused by the checks force-clicking the bounding-box center of the garden-zone-<id> <g> element; that bbox also spans decorative sprinkler/shrub children far from the visible isometric diamond and can overlap the neighbouring zone's shape, so the click occasionally landed on the wrong zone or missed the stop button behind the chat widget. Fixed by clicking the zone's own top-face polygon (or scrolling+un-forcing the stop click) instead of the group bbox center. Confirmed via manual screenshot_tool reproduction that clicking the actual visible diamond/button always works correctly for a real pointer -- this was a test-selector precision issue, not a product defect."
+  ],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "Live-mode POST /api/runs never returns 500 (previously reported bug)",
+      "name": "test_tscheck_state_mutations::test_4_mode_pin_and_live_run_blocked",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Wrong pin -> 401; correct pin -> live mode 200; POST /api/runs Z01 override_review=true -> 403 (not 500); POST /api/runs Z02 -> 400 (insufficient sensor data, not 500); mode restored to simulation in finally. Direct curl cross-check: live mode + Z01 run (no override) -> 400 'التوصية تحتاج مراجعة' Arabic detail; Z02 -> 400 'بيانات الحساس غير كافية'; bad pin -> 401 'رمز التشغيل غير صحيح'; no 500 in any case; mode restored to simulation (GET /api/settings confirms mode=simulation afterward)."
+    },
+    {
+      "criterion": "Garden is a hand-drawn isometric SVG (no photo) with two zones",
+      "name": "homepage-dashboard-loads",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "garden-svg visible; garden-zone-Z01/Z02 visible; status bar and mode label (محاكاة) visible"
+    },
+    {
+      "criterion": "Garden is a hand-drawn isometric SVG (no photo) with two zones + zone selection updates panel",
+      "name": "zone-select-shows-recommendation",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fixed to click each zone's own top-face polygon instead of the <g> bbox center. Clicking garden-zone-Z02 -> zone-panel-name=المنطقة B + valid recommendation label; clicking garden-zone-Z01 -> zone-panel-name=المنطقة A"
+    },
+    {
+      "criterion": "Zone needing irrigation shows recommendation + water + electricity + execute button on the garden",
+      "name": "garden-card-execute-irrigation",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "garden-pump, garden-water-today, garden-energy-today visible; garden-card-rec-Z02 with garden-card-water-Z02/garden-card-energy-Z02 visible (seeded Z02=defer, 9.5L); garden-irrigate-Z01 correctly absent (Z01 action=monitor, no need)"
+    },
+    {
+      "criterion": "Executing irrigation from the garden in simulation",
+      "name": "garden-card-execute-irrigation",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Clicking garden-irrigate-Z02 -> POST /api/runs 200; card switches to garden-card-run-Z02 with garden-run-water-Z02/garden-run-energy-Z02; garden-pipe-flow-Z02 visible; garden-pump shows 'المضخة تعمل'; run stopped via run-stop-button afterward (POST /runs/{id}/stop 200), no residue left active"
+    },
+    {
+      "criterion": "Predictive simulation from homepage, never sends hardware commands",
+      "name": "simulation-panel-runs-without-hardware",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fixed zone-selection click target; zone-simulate-button -> simulation-panel -> sim-run-button -> POST /api/simulate 200; sim-result visible; no /api/runs or /api/iot request observed"
+    },
+    {
+      "criterion": "Simulated irrigation execution with visual progress (incl. concurrent-run 409 guard)",
+      "name": "test_tscheck_state_mutations::test_2_create_run_then_second_conflicts_and_stop_works",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/runs {Z01,5L} -> 200 awaiting_device; second POST /api/runs {Z02,5L} while active -> 409; POST /api/runs/{id}/stop -> 200 status=stopped"
+    },
+    {
+      "criterion": "Simulated irrigation execution with visual progress (ZonePanel exec/stop flow)",
+      "name": "execute-run-shows-progress-and-stop",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Fixed zone-selection + stop-button click targets; zone-execute-button -> POST /api/runs 200 -> run-panel/run-status/run-remaining-time visible -> run-stop-button -> status متوقف"
+    },
+    {
+      "criterion": "Daily consumption strip (litres + Wh estimate, labelled nominal-power not meter)",
+      "name": "garden-card-execute-irrigation",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "garden-water-today and garden-energy-today visible on homepage; GET /api/dashboard water.basis='ميزانية يومية مضبوطة — ليست قياس مستوى خزان', water.measured=false; pump.basis='قدرة اسمية يحددها المشغل — ليست قراءة عداد كهرباء' confirms estimate labelling, cross-checked via curl"
+    },
+    {
+      "criterion": "Pump power setting (dashboard default 35W + Settings save round trip)",
+      "name": "settings-pump-power-updates-dashboard",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "GET /api/dashboard pump.power_w=35 by default; settings-pump-power input set to 77 + PUT /api/settings with pin=1234 -> dashboard pump.power_w becomes 77; value restored to 35 and re-verified via GET /api/dashboard afterward"
+    },
+    {
+      "criterion": "Mobile layout (390px, zone cards stack below garden, no overlap/scroll)",
+      "name": "garden-mobile-layout-stacks",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "At 390x844: document.documentElement.scrollWidth==clientWidth (no horizontal scroll); garden-card-Z01/garden-card-Z02 bounding boxes both start below garden-svg's bottom edge and do not overlap each other"
+    },
+    {
+      "criterion": "Experience sharing persistent (memory page) -- re-run for regression coverage",
+      "name": "memory-page-shows-shared-experience",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "/memory page renders previously-adopted Z01->Z02 shared experience text 'تم التحقق بالمحاكاة'"
+    },
+    {
+      "criterion": "Savings never fabricated + baseline (settings UI) -- re-run for regression coverage",
+      "name": "settings-baseline-save-and-clear",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "settings-baseline-save with pin 1234 -> settings-baseline-current visible; settings-baseline-clear -> settings-baseline-none visible again"
+    },
+    {
+      "criterion": "Secondary pages /model /devices /reports -- re-run for regression coverage",
+      "name": "secondary-pages-model-devices-reports",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "model-r2 text present, model-advanced tab shows model-scatter; /devices sensor-list has 7 sensor-* children; /reports shows report-summary and report-export-csv link"
+    },
+    {
+      "criterion": "Homepage workspace loads via public preview ingress -- re-run for regression coverage",
+      "name": "homepage-dashboard-loads-preview",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Same dashboard assertions pass against https://rayyan-conserve--944mngts.preview.emergentagent.com"
+    },
+    {
+      "criterion": "All other previously-covered backend criteria (simulate-no-hardware, baseline round trip) -- re-run for regression",
+      "name": "test_tscheck_state_mutations::test_1_simulate_returns_result_without_creating_run / test_3_baseline_set_and_clear_round_trip",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Full suite incl. test_tscheck_dashboard, test_tscheck_experience_sharing, test_tscheck_readonly_pages, test_tscheck_state_mutations: 13 passed in 5.53s"
+    }
+  ]
+}
