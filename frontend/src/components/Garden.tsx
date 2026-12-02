@@ -1,4 +1,4 @@
-import { Droplets, Zap, Timer, Sprout } from "lucide-react";
+import { Droplets, Timer, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUS, liters, pct } from "@/lib/format";
 import type { ActionKey, ZoneStatus } from "@/lib/types";
@@ -15,11 +15,12 @@ interface Props {
   systemIrrigating?: boolean;          // shared pump running, zone unknown
   transfer?: boolean;                  // experience A -> B
   simulated?: { zone: string; vwc: number; status: ZoneStatus; label: string } | null;
-  pump?: { power_w: number; flow_l_min: number } | null;
-  run?: { zone_id: string; delivered_l: number; target_l: number; mode: string; energy_wh?: number; energy_measured?: boolean } | null;
+  pump?: { flow_l_min: number } | null;
+  run?: { zone_id: string; delivered_l: number; target_l: number; mode: string} | null;
   canIrrigate?: boolean;
   blockReason?: string;
   onIrrigate?: (zoneId: string, volume: number, action: ActionKey) => void;
+  leaks?: { id: string; zone_id: string | null; title: string }[];
 }
 
 type P = [number, number];
@@ -34,7 +35,6 @@ const GRASS: Record<ZoneStatus, [string, string]> = {
 const NEEDS: ActionKey[] = ["irrigate_now", "defer", "review"];
 const pts = (a: P[]) => a.map((p) => p.join(",")).join(" ");
 const at = (cx: number, cy: number, u: number, v: number): P => [cx + (u - v) * W, cy + (u + v) * H]; // u,v in [-0.5..0.5]
-const wh = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} واط·س`;
 
 function Block({ id, cx, cy, status, vwc, wet }: { id: string; cx: number; cy: number; status: ZoneStatus; vwc: number | null; wet: boolean }) {
   const top: P[] = [[cx, cy - H], [cx + W, cy], [cx, cy + H], [cx - W, cy]];
@@ -127,7 +127,9 @@ function Palm({ x, y }: { x: number; y: number }) {
   );
 }
 
-export default function Garden({ zones, selected, onSelect, irrigatingZone, systemIrrigating, transfer, simulated, pump, run, canIrrigate = true, blockReason, onIrrigate }: Props) {
+export default function Garden({ zones, selected, onSelect, irrigatingZone, systemIrrigating, transfer, simulated, pump, run, canIrrigate = true, blockReason, onIrrigate, leaks = [] }: Props) {
+  const leakOf = (id: string) => leaks.find((l) => l.zone_id === id);
+  const systemLeak = leaks.find((l) => !l.zone_id);
   const [ax, ay] = POS.Z01, [bx, by] = POS.Z02;
   const pumpOn = !!(systemIrrigating || irrigatingZone);
   const arc = `M${ax},${ay - 60} Q450,${Math.min(ay, by) - 190} ${bx},${by - 60}`;
@@ -136,7 +138,6 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
     const [ex, ey] = id === "Z02" ? [cx - W / 2, cy + H / 2 + D * 0.7] : [cx - W / 2, cy + H / 2 + D * 0.7];
     return `M${PUMP[0] + 22},${PUMP[1] - 18} C${PUMP[0] + 60},${PUMP[1] - 40} ${ex - 10},${ey + 30} ${ex},${ey}`;
   };
-  const energy = (vol: number) => (pump ? (pump.power_w * (vol / Math.max(pump.flow_l_min, 0.01))) / 60 : null);
   const ordered = ["Z02", "Z01"].map((id) => zones.find((z) => z.id === id)).filter(Boolean) as GardenZone[];
 
   return (
@@ -209,6 +210,15 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
                 <circle cx={probe[0]} cy={probe[1] - 24} r={3.2} fill={z.vwc == null ? "#9ca3af" : "#3ddc84"} className={z.vwc == null ? "" : "anim-pulse"} />
               </g>
               {spr.map(([x, y], i) => <Sprinkler key={i} x={x} y={y} active={active} delay={i * 0.4} />)}
+              {leakOf(z.id) && (
+                <g pointerEvents="none" data-testid={`garden-leak-${z.id}`}>
+                  <polygon points={pts([[cx, cy - H], [cx + W, cy], [cx, cy + H], [cx - W, cy]])} fill="#dc2626" opacity={0.3} className="anim-pulse" />
+                  <polygon points={pts([[cx, cy - H - 6], [cx + W + 12, cy], [cx, cy + H + 6], [cx - W - 12, cy]])} fill="none" stroke="#dc2626" strokeWidth={4} className="anim-pulse" />
+                  <circle cx={cx} cy={cy} r={16} fill="#dc2626" opacity={0.5} className="anim-ripple" />
+                  <circle cx={cx} cy={cy} r={9} fill="#dc2626" stroke="#fff" strokeWidth={2.5} />
+                  <text x={cx} y={cy + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#fff">!</text>
+                </g>
+              )}
               <Shrub x={cx - W + 26} y={cy + 4} s={0.8} />
               <Shrub x={cx + W - 30} y={cy - 2} s={0.7} />
             </g>
@@ -217,6 +227,12 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
 
         {/* water tank + pump house */}
         <g data-testid="garden-pump" pointerEvents="none">
+          {systemLeak && (
+            <g data-testid="garden-leak-system">
+              <circle cx={PUMP[0] - 30} cy={PUMP[1] - 12} r={70} fill="#dc2626" opacity={0.18} className="anim-ripple" />
+              <circle cx={PUMP[0] - 30} cy={PUMP[1] - 12} r={62} fill="none" stroke="#dc2626" strokeWidth={4} className="anim-pulse" />
+            </g>
+          )}
           <ellipse cx={PUMP[0] - 40} cy={PUMP[1] + 22} rx={80} ry={16} fill="#1f2a1c" opacity={0.15} />
           <rect x={PUMP[0] - 92} y={PUMP[1] - 58} width={50} height={74} rx={6} fill="url(#tank)" stroke="#8ea2aa" />
           <ellipse cx={PUMP[0] - 67} cy={PUMP[1] - 58} rx={25} ry={7} fill="#dce6ea" stroke="#8ea2aa" />
@@ -246,7 +262,6 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
           const v = sim ? sim.vwc : z.vwc;
           const needs = !!z.rec && z.rec.volume_l > 0 && NEEDS.includes(z.rec.action);
           const myRun = run && run.zone_id === z.id ? run : null;
-          const e = z.rec ? energy(z.rec.volume_l) : null;
           const pos = z.id === "Z02" ? { left: "0.5%", top: "2%" } : { right: "0.5%", top: "4%" };
           return (
             <div key={z.id} style={pos}
@@ -259,21 +274,25 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-meadow">
                 <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${v == null ? 0 : Math.min(100, (v / 0.45) * 100)}%`, background: meta.fill }} />
               </div>
+              {leakOf(z.id) && (
+                <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-[#fee2e2] px-2 py-1 text-[11px] font-bold text-[#b91c1c]" data-testid={`garden-card-leak-${z.id}`}>
+                  <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-[#dc2626]" /><span className="relative size-2 rounded-full bg-[#dc2626]" /></span>
+                  {leakOf(z.id)!.title} — أُوقفت المضخة
+                </div>
+              )}
               <div className="mt-1.5 text-[11px] font-medium" style={{ color: meta.text }} data-testid={`garden-card-status-${z.id}`}>{sim ? `${sim.label} (محاكاة)` : meta.label}</div>
 
               {myRun ? (
                 <div className="mt-2 space-y-1 rounded-lg bg-water-soft p-2 text-[11px] text-navy" data-testid={`garden-card-run-${z.id}`}>
                   <div className="flex items-center gap-1 font-bold"><Droplets className="size-3.5 anim-pulse" />الري جارٍ {myRun.mode === "simulation" ? "(محاكاة)" : ""}</div>
                   <div className="flex justify-between gap-1"><span>المياه المستهلكة</span><b className="num whitespace-nowrap" data-testid={`garden-run-water-${z.id}`}>{myRun.delivered_l.toFixed(1)} / {liters(myRun.target_l)}</b></div>
-                  <div className="flex justify-between"><span>{myRun.energy_measured ? "الكهرباء (مقاسة)" : "الكهرباء التقديرية"}</span><b className="num whitespace-nowrap" data-testid={`garden-run-energy-${z.id}`}>{wh(myRun.energy_wh ?? energy(myRun.delivered_l) ?? 0)}</b></div>
                 </div>
               ) : needs && z.rec ? (
                 <div className="mt-2 rounded-lg border border-[#f3d48a] bg-[#fffaeb] p-2" data-testid={`garden-card-rec-${z.id}`}>
                   <div className="text-[11px] text-[#78350f]">التوصية: <b>{z.rec.label}</b></div>
-                  <div className="mt-1 grid grid-cols-3 gap-1 text-center text-[10px] text-forest">
+                  <div className="mt-1 grid grid-cols-2 gap-1 text-center text-[10px] text-forest">
                     <div className="rounded bg-white px-1 py-1"><Droplets className="mx-auto size-3.5 text-water-deep" /><b className="num block" data-testid={`garden-card-water-${z.id}`}>{liters(z.rec.volume_l)}</b>مياه</div>
                     <div className="rounded bg-white px-1 py-1"><Timer className="mx-auto size-3.5 text-moss" /><b className="num block">{pump ? Math.ceil(z.rec.volume_l / pump.flow_l_min) : "—"} د</b>مدة</div>
-                    <div className="rounded bg-white px-1 py-1"><Zap className="mx-auto size-3.5 text-[#c99a2e]" /><b className="num block" data-testid={`garden-card-energy-${z.id}`}>{e == null ? "—" : wh(e)}</b>كهرباء</div>
                   </div>
                   <Button size="sm" className="mt-2 w-full transition-transform duration-150 active:scale-[0.98]" disabled={!canIrrigate}
                     onClick={() => (z.rec!.action === "review" ? onSelect(z.id) : onIrrigate?.(z.id, z.rec!.volume_l, z.rec!.action))}

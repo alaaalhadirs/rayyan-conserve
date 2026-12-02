@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import AlertSettings from "@/components/AlertSettings";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ export default function Settings() {
 
   const save = useMutation({
     mutationFn: () => apiPut<S>("/settings", { pin, daily_budget_l: form.daily_budget_l, max_duration_min: form.max_duration_min, max_volume_l: form.max_volume_l,
-      command_expiry_s: form.command_expiry_s, sim_speed: form.sim_speed, tds_threshold_ppm: form.tds_threshold_ppm, pump_power_w: form.pump_power_w, leak_flow_factor: form.leak_flow_factor, overvolume_factor: form.overvolume_factor, physical_control_enabled: form.physical_control_enabled,
+      command_expiry_s: form.command_expiry_s, sim_speed: form.sim_speed, tds_threshold_ppm: form.tds_threshold_ppm, leak_flow_factor: form.leak_flow_factor, overvolume_factor: form.overvolume_factor, physical_control_enabled: form.physical_control_enabled,
       independent_valves: form.independent_valves, calibration: form.calibration, firmware_safety_confirmed: safetyOk, new_pin: newPin || null }),
     onSuccess: () => { toast.success("تم حفظ الإعدادات"); setNewPin(""); inval(); }, onError: (e) => toast.error(err(e)),
   });
@@ -90,7 +91,6 @@ export default function Settings() {
           <div><Label>صلاحية الأمر (ثانية)</Label><Input type="number" {...num("command_expiry_s")} /></div>
           <div><Label>سرعة المحاكاة (×)</Label><Input type="number" {...num("sim_speed")} /></div>
           <div><Label>حد TDS للتنبيه (ppm) — يحدده المختص</Label><Input type="number" {...num("tds_threshold_ppm")} /></div>
-          <div><Label>قدرة المضخة الاسمية (واط) — لتقدير الكهرباء</Label><Input type="number" {...num("pump_power_w")} data-testid="settings-pump-power" /></div>
           <div><Label>حد التدفق غير الطبيعي (× التدفق المعتاد 1 L/min)</Label><Input type="number" step="0.1" {...num("leak_flow_factor")} data-testid="settings-leak-flow-factor" /></div>
           <div><Label>حد الاستهلاك الزائد (× الكمية المطلوبة)</Label><Input type="number" step="0.05" {...num("overvolume_factor")} data-testid="settings-overvolume-factor" /></div>
         </div>
@@ -103,6 +103,8 @@ export default function Settings() {
           <p className="text-xs">الري التلقائي غير متاح. الإيقاف الطارئ من الويب لا يغني عن وسائل الأمان المحلية.</p>
         </div>
       </Box>
+
+      <AlertSettings settings={d} pin={pin} />
 
       <Box id="calibration" title="معايرة الحساسات">
         <div className="grid gap-3 sm:grid-cols-5">

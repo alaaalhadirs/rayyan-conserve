@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from lib.db import db
 from lib.state import NOMINAL_FLOW, aware, clean, device_key, get_settings, log, new_id, now
-from lib import engine
+from lib import engine, notify
 
 router = APIRouter()
 
@@ -21,8 +21,6 @@ class Telemetry(BaseModel):
     flow_l_min: float | None = None
     volume_l: float | None = Field(default=None, description="cumulative litres since current command start")
     pump_on: bool | None = None
-    power_w: float | None = Field(default=None, description="pump electrical power from the meter (W)")
-    energy_wh: float | None = Field(default=None, description="cumulative Wh since current command start")
     command_id: str | None = None
 
 
@@ -33,7 +31,6 @@ class Ack(BaseModel):
 
 class Complete(BaseModel):
     volume_l: float
-    energy_wh: float | None = None
     duration_s: float
     reason: str = "target_reached"
 
@@ -46,9 +43,9 @@ def auth(key: str | None):
 SENSORS = [("soil_a", "soil_a_vwc", "رطوبة التربة A", "m³/m³"), ("soil_b", "soil_b_vwc", "رطوبة التربة B", "m³/m³"),
            ("flow", "flow_l_min", "حساس التدفق", "L/min"), ("dht_t", "temperature_c", "درجة الحرارة", "°C"),
            ("dht_h", "humidity_pct", "الرطوبة الجوية", "%"), ("tds", "tds_ppm", "TDS جودة المياه", "ppm"),
-           ("pump", "pump_on", "المضخة", "on/off"), ("power", "power_w", "عداد كهرباء المضخة", "W")]
+           ("pump", "pump_on", "المضخة", "on/off")]
 VALID = {"soil_a_vwc": (0, 0.6), "soil_b_vwc": (0, 0.6), "flow_l_min": (0, 30), "temperature_c": (-10, 60),
-         "humidity_pct": (0, 100), "tds_ppm": (0, 5000), "power_w": (0, 3000), "energy_wh": (0, 100000)}
+         "humidity_pct": (0, 100), "tds_ppm": (0, 5000)}
 
 
 @router.post("/iot/telemetry")
@@ -65,10 +62,6 @@ async def telemetry(body: Telemetry, x_device_key: str | None = Header(default=N
         upd = {"flow_l_min_measured": doc["flow_l_min"]}
         if body.volume_l is not None:
             upd["delivered_l"] = round(body.volume_l, 2)
-        if doc["energy_wh"] is not None:
-            upd["energy_wh_measured"] = round(doc["energy_wh"], 2)
-        if doc["power_w"] is not None:
-            upd["power_w_measured"] = doc["power_w"]
         if body.pump_on and (doc["flow_l_min"] or 0) < 0.05 and (now() - aware(run["started_at"])).total_seconds() > 60:
             upd["no_flow"] = True
         await db.runs.update_one({"id": run["id"]}, {"$set": upd})
@@ -113,6 +106,7 @@ async def check_leaks(doc: dict, run: dict | None, s: dict) -> list[str]:
         await db.history.insert_one({"id": new_id(), "type": "leak", "zone": zone, "at": now(),
                                      "text": f"{title} — أُرسل أمر إيقاف تلقائي للمضخة"})
         await log("leak_detected", {"leak_id": leak["id"], "type": kind, "run_id": rid, "command_id": cmd["id"]}, actor="system")
+        notify.fire("leak", f"ريّان - تنبيه حرج: {title} ({leak['target']}). {why} أُرسل أمر إيقاف تلقائي للمضخة.", leak["id"])
         out.append(kind)
     return out
 
@@ -150,8 +144,7 @@ async def complete(cid: str, body: Complete, x_device_key: str | None = Header(d
     c = await db.commands.find_one({"id": cid})
     if not c or not c.get("run_id"):
         raise HTTPException(404, "unknown command")
-    extra = {"energy_wh_measured": round(body.energy_wh, 2)} if body.energy_wh is not None else {}
-    await db.runs.update_one({"id": c["run_id"], "status": {"$in": ["awaiting_device", "running"]}}, {"$set": {**extra, "status": "awaiting_verification", "delivered_l": body.volume_l,
+    await db.runs.update_one({"id": c["run_id"], "status": {"$in": ["awaiting_device", "running"]}}, {"$set": {"status": "awaiting_verification", "delivered_l": body.volume_l,
                                                            "duration_min": round(body.duration_s / 60, 2), "ended_at": now(), "end_reason": body.reason}})
     await db.commands.update_one({"id": cid}, {"$set": {"status": "completed"}})
     return {"ok": True}
@@ -166,7 +159,7 @@ async def devices():
         last = await db.telemetry.find_one({field: {"$ne": None}}, sort=[("received_at", -1)])
         age = (now() - aware(last["received_at"])).total_seconds() if last else None
         bad = await db.telemetry.find_one({field + "_invalid": {"$exists": True}}, sort=[("received_at", -1)])
-        cal_key = {"soil_a": "soil_a", "soil_b": "soil_b", "flow": "flow", "tds": "tds", "dht_t": "dht", "dht_h": "dht", "power": "power"}.get(key)
+        cal_key = {"soil_a": "soil_a", "soil_b": "soil_b", "flow": "flow", "tds": "tds", "dht_t": "dht", "dht_h": "dht"}.get(key)
         out.append({"key": key, "name": name, "unit": unit, "value": last.get(field) if last else None,
                     "last_update": aware(last["received_at"]).isoformat() if last else None,
                     "status": "disconnected" if age is None else ("connected" if age < 120 else "stale"),

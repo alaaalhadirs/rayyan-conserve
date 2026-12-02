@@ -164,8 +164,10 @@ body { font-family: 'Tajawal', sans-serif; }
 .anim-pulse { animation: rayyan-pulse 1.8s ease-in-out infinite; }
 @keyframes rayyan-mist { 0%,100% { opacity: .55; transform: scale(.92) } 50% { opacity: 1; transform: scale(1.06) } }
 @keyframes rayyan-sway { 0%,100% { transform: rotate(-1.5deg) } 50% { transform: rotate(1.5deg) } }
+@keyframes rayyan-ripple { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(3.2); opacity: 0 } }
+.anim-ripple { transform-box: fill-box; transform-origin: center; animation: rayyan-ripple 1.6s ease-out infinite; }
 @keyframes rayyan-rotor { to { transform: rotate(360deg) } }
 .anim-mist { transform-box: fill-box; transform-origin: center; animation: rayyan-mist 2.4s ease-in-out infinite; }
 .anim-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: rayyan-sway 4s ease-in-out infinite; }
 .anim-rotor { transform-box: fill-box; transform-origin: center; animation: rayyan-rotor 0.9s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .anim-drop, .anim-spray, .anim-dash, .anim-pulse, .anim-mist, .anim-sway, .anim-rotor { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .anim-drop, .anim-spray, .anim-dash, .anim-pulse, .anim-mist, .anim-sway, .anim-rotor, .anim-ripple { animation: none; } }

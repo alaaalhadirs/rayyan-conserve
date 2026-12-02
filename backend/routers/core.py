@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import io
+import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -9,10 +10,10 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from lib import engine
+from lib import engine, notify
 from lib.db import db
 from lib.state import (ACTIVE, NOMINAL_FLOW, advance_run, aware, budget, check_pin, clean, decisions, get_settings, latest_telemetry, log,
-                       new_id, now, priority, public_settings, run_energy, zone_states)
+                       new_id, now, priority, public_settings, zone_states)
 
 router = APIRouter()
 
@@ -51,7 +52,6 @@ class SettingsUpdate(BaseModel):
     command_expiry_s: int | None = None
     sim_speed: int | None = None
     tds_threshold_ppm: float | None = None
-    pump_power_w: float | None = Field(default=None, ge=0, le=3000)
     leak_flow_factor: float | None = Field(default=None, ge=1.1, le=5)
     overvolume_factor: float | None = Field(default=None, ge=1.05, le=3)
     physical_control_enabled: bool | None = None
@@ -141,36 +141,20 @@ async def dashboard():
         "mode": s["mode"], "physical_control_enabled": s["physical_control_enabled"], "independent_valves": s["independent_valves"],
         "device": {"connected": device_age is not None and device_age < 120, "last_seen_s": device_age},
         "zones": [{"id": z, "name": engine.ZONE_NAMES[z], "state": states[z], "decision": decs[z]} for z in engine.ZONES],
-        "priority": priority(states, decs), "run": clean({**focus, "energy_wh": run_energy(focus, s)[0], "energy_measured": run_energy(focus, s)[1]}) if focus else None, "water": await water_summary(s),
+        "priority": priority(states, decs), "run": clean(focus), "water": await water_summary(s),
         "alerts": alerts[:6], "alert_count": len([a for a in alerts if a["status"] == "active"]),
         "history": [clean(h) for h in hist], "share_offer": await share_offer(),
         "replay": {"index": s["replay_index"], "total": len(rp), "issued_at": rp.iloc[s["replay_index"]]["issued_at"].isoformat()},
         "sim_speed": s["sim_speed"], "horizon_min": engine.info()["horizon_min"],
-        "pump": await pump_info(s), "energy": await energy_today(s),
+        "pump": {"flow_l_min": NOMINAL_FLOW},
+        "leaks": [{"id": x["id"], "zone_id": x["zone_id"], "title": x["title"]} for x in await db.leaks.find({"resolved": False}, {"_id": 0}).to_list(20)],
     }
-
-
-async def pump_info(s):
-    t = await db.telemetry.find_one({"power_w": {"$ne": None}}, sort=[("received_at", -1)])
-    fresh = bool(t) and (now() - aware(t["received_at"])).total_seconds() < 120
-    return {"power_w": s["pump_power_w"], "flow_l_min": NOMINAL_FLOW, "meter_connected": fresh,
-            "measured_power_w": t["power_w"] if fresh else None,
-            "basis": "قراءة عداد الكهرباء من الجهاز" if fresh else "قدرة اسمية يحددها المشغل — ليست قراءة عداد كهرباء"}
 
 
 def local_day_start(s):
     tz = ZoneInfo(s.get("timezone") or "UTC")
     return datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
 
-
-async def energy_today(s):
-    rows = await db.runs.find({"created_at": {"$gte": local_day_start(s)}, "mode": s["mode"]}).to_list(500)
-    meas = est = 0.0
-    for r in rows:
-        wh, m = run_energy(r, s)
-        meas, est = (meas + wh, est) if m else (meas, est + wh)
-    return {"today_wh": round(meas + est, 2), "measured_wh": round(meas, 2), "estimated_wh": round(est, 2),
-            "basis": "مقاس من عداد الجهاز" if est == 0 and meas > 0 else ("تقدير من القدرة الاسمية" if meas == 0 else "مختلط: مقاس + تقديري")}
 
 
 async def water_summary(s):
@@ -559,7 +543,7 @@ async def report_data(days: int):
 
 @router.get("/reports/weekly")
 async def reports_weekly(days: int = 7, mode: str | None = None):
-    """Per-day, per-zone water (L) and electricity (Wh) for the last `days` local days."""
+    """Per-day, per-zone water (L) for the last `days` local days."""
     s = await get_settings()
     days = max(1, min(days, 31))
     mode = mode if mode in ("simulation", "live") else s["mode"]
@@ -567,21 +551,68 @@ async def reports_weekly(days: int = 7, mode: str | None = None):
     start = local_day_start(s) - timedelta(days=days - 1)
     rows = await db.runs.find({"created_at": {"$gte": start}, "mode": mode}, {"_id": 0}).to_list(5000)
     keys = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
-    out = {k: {"date": k, **{f"{z}_l": 0.0 for z in engine.ZONES}, **{f"{z}_wh": 0.0 for z in engine.ZONES}} for k in keys}
-    measured = estimated = 0
+    out = {k: {"date": k, **{f"{z}_l": 0.0 for z in engine.ZONES}} for k in keys}
+    price = s.get("water_price_sar_m3")
     for r in rows:
         k = aware(r["created_at"]).astimezone(tz).strftime("%Y-%m-%d")
         if k not in out or r["zone_id"] not in engine.ZONES:
             continue
-        wh, m = run_energy(r, s)
         out[k][f"{r['zone_id']}_l"] = round(out[k][f"{r['zone_id']}_l"] + float(r.get("delivered_l") or 0), 2)
-        out[k][f"{r['zone_id']}_wh"] = round(out[k][f"{r['zone_id']}_wh"] + wh, 2)
-        measured, estimated = (measured + 1, estimated) if m else (measured, estimated + 1)
     return {"mode": mode, "days": list(out.values()),
-            "totals": {z: {"water_l": round(sum(d[f"{z}_l"] for d in out.values()), 2), "energy_wh": round(sum(d[f"{z}_wh"] for d in out.values()), 2)} for z in engine.ZONES},
-            "energy_basis": "مقاس من عداد الجهاز" if measured and not estimated else ("تقدير من القدرة الاسمية للمضخة" if not measured else "مختلط: بعض العمليات مقاسة وبعضها تقديري"),
+            "totals": {z: {"water_l": round(sum(d[f"{z}_l"] for d in out.values()), 2)} for z in engine.ZONES},
+            "price_sar_m3": price,
+            "costs": None if price is None else {
+                "days": [{"date": d["date"], **{f"{z}_sar": round(d[f"{z}_l"] / 1000 * price, 3) for z in engine.ZONES}} for d in out.values()],
+                "totals": {z: round(sum(d[f"{z}_l"] for d in out.values()) / 1000 * price, 2) for z in engine.ZONES}},
+            "cost_basis": None if price is None else ("تكلفة تقديرية لمياه محاكاة" if mode == "simulation" else "تكلفة محسوبة من التدفق المقاس") + f" بسعر {price:g} ريال/م³",
             "water_basis": "قيم محاكاة وليست استهلاكًا مقاسًا" if mode == "simulation" else "من عداد التدفق في الجهاز",
             "zone_note": "المضخة مشتركة: الاستهلاك يُنسب للمنطقة المطلوبة في الأمر."}
+
+
+class AlertSettingsBody(BaseModel):
+    pin: str
+    alert_phones: list[str] = Field(default_factory=list, max_length=10)
+    water_price_sar_m3: float | None = Field(default=None, ge=0, le=1000)
+
+
+PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
+
+
+@router.put("/settings/alerts")
+async def alerts_settings(body: AlertSettingsBody):
+    s = await get_settings()
+    if not check_pin(s, body.pin):
+        raise HTTPException(401, "رمز التشغيل غير صحيح.")
+    phones = []
+    for p in body.alert_phones:
+        p = re.sub(r"[\s\-()]", "", p)
+        if p.startswith("00"):
+            p = "+" + p[2:]
+        elif p.startswith("05") and len(p) == 10:  # Saudi local mobile format
+            p = "+966" + p[1:]
+        if not PHONE_RE.match(p):
+            raise HTTPException(400, f"رقم غير صالح: {p} — استخدم الصيغة الدولية مثل ‎+9665XXXXXXXX")
+        if p not in phones:
+            phones.append(p)
+    await db.settings.update_one({"_id": "main"}, {"$set": {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3}})
+    await log("alert_settings_changed", {"phones": len(phones), "price_set": body.water_price_sar_m3 is not None})
+    return {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3}
+
+
+@router.get("/notifications")
+async def notifications(limit: int = 20):
+    rows = await db.notifications.find({}, {"_id": 0}).sort("at", -1).to_list(max(1, min(limit, 100)))
+    return {"configured": notify.configured(), "items": [clean(r) for r in rows]}
+
+
+@router.post("/notifications/test")
+async def notifications_test(body: PinBody):
+    s = await get_settings()
+    if not check_pin(s, body.pin):
+        raise HTTPException(401, "رمز التشغيل غير صحيح.")
+    if not s.get("alert_phones"):
+        raise HTTPException(400, "أضف رقم جوال واحدًا على الأقل.")
+    return {"configured": notify.configured(), "results": await notify.notify_all("test", "ريّان: رسالة اختبار لتنبيهات التسرب. إذا وصلتك فالتنبيهات تعمل.")}
 
 
 class ResolveBody(BaseModel):

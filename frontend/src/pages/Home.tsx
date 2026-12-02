@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Droplets, Share2, Wifi, WifiOff, Zap } from "lucide-react";
+import { BellRing, Droplets, Share2, Wifi, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import Garden from "@/components/Garden";
@@ -71,7 +71,6 @@ export default function Home() {
   const w = d?.water;
   const used = w ? Math.min(100, (w.consumed_l / w.budget_l) * 100) : 0;
   const reserved = w ? Math.min(100 - used, (w.reserved_l / w.budget_l) * 100) : 0;
-  const energyToday = d ? d.energy.today_wh : null;
 
   return (
     <div className="space-y-4">
@@ -123,8 +122,6 @@ export default function Home() {
             {w && (
               <div className="mt-2 flex flex-wrap gap-2 px-2 text-xs" data-testid="garden-consumption">
                 <span className="flex items-center gap-1.5 rounded-full bg-water-soft px-3 py-1 text-navy"><Droplets className="size-3.5" />مياه اليوم <b className="num" data-testid="garden-water-today">{liters(w.consumed_l)}</b>{!w.measured && " (محاكاة)"}</span>
-                <span className="flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-3 py-1 text-[#78350f]"><Zap className="size-3.5" />{d?.energy.measured_wh ? "كهرباء اليوم" : "كهرباء تقديرية"} <b className="num" data-testid="garden-energy-today">{energyToday == null ? "—" : `${energyToday.toFixed(1)} واط·ساعة`}</b></span>
-                <span className="self-center text-[11px] text-moss" data-testid="garden-energy-basis">{d?.pump.meter_connected ? `عداد الكهرباء متصل: ${d.pump.measured_power_w ?? 0} واط الآن` : `${d?.pump.basis} (${d?.pump.power_w} واط)`} · {d?.energy.basis}</span>
               </div>
             )}
             <Garden
@@ -137,6 +134,7 @@ export default function Home() {
               canIrrigate={!!d && !active && !liveBlocked && !exec.isPending}
               blockReason={active ? "توجد عملية ري جارية" : liveBlocked ? "التحكم الفعلي معطّل حتى اكتمال اختبارات السلامة" : ""}
               onIrrigate={(zid, vol, action) => execute(vol, action === "review", zid)}
+              leaks={d?.leaks ?? []}
               selected={selected} onSelect={setSelected}
               irrigatingZone={zoneLevel ? run!.zone_id : null}
               systemIrrigating={confirmedRunning && !zoneLevel}
