@@ -75,7 +75,7 @@ export interface ShareEval {
 export interface ReplayData { label: string; index: number; points: { i: number; t: string; a: number; b: number; a_action: string; b_action: string }[] }
 export interface Settings {
   mode: Mode; replay_index: number; sim_speed: number; daily_budget_l: number; max_duration_min: number; max_volume_l: number;
-  command_expiry_s: number; physical_control_enabled: boolean; independent_valves: boolean; tds_threshold_ppm: number | null; leak_flow_factor: number; overvolume_factor: number; alert_phones: string[]; water_price_sar_m3: number | null; sms_from_number: string;
+  command_expiry_s: number; physical_control_enabled: boolean; independent_valves: boolean; tds_threshold_ppm: number | null; leak_flow_factor: number; overvolume_factor: number; alert_phones: string[]; water_price_sar_m3: number | null; sms_from_number: string; whatsapp_enabled: boolean; whatsapp_from: string; whatsapp_content_sid: string;
   baseline: { liters_per_day: number; source: string; note: string; set_at: string } | null; site_lat: number; site_lon: number;
   timezone: string; calibration: Record<string, string>; zones: Record<string, { name: string; plant: string; area_m2: number; root_depth_m: number }>;
 }
@@ -115,8 +115,8 @@ export interface Weekly {
   water_basis: string; zone_note: string; price_sar_m3: number | null; cost_basis: string | null;
   costs: { days: { date: string; Z01_sar: number; Z02_sar: number }[]; totals: Record<"Z01" | "Z02", number> } | null;
 }
-export interface Notification { id: string; kind: "leak" | "test"; ref: string | null; to: string; status: "sent" | "failed" | "not_configured"; detail: string; body: string; at: string }
-export interface Notifications { configured: boolean; sender_source: "settings" | "secret" | "none"; items: Notification[] }
+export interface Notification { id: string; kind: "leak" | "test"; ref: string | null; to: string; channel?: "sms" | "whatsapp"; status: "sent" | "failed" | "not_configured"; detail: string; body: string; at: string }
+export interface Notifications { configured: boolean; sender_source: "settings" | "secret" | "none"; whatsapp_sender: string; whatsapp_sandbox: boolean; items: Notification[] }
 export interface Leak {
   id: string; type: "flow_pump_off" | "flow_no_run" | "high_flow" | "over_volume"; title: string; explanation: string;
   zone_id: string | null; target: string; run_id: string | null; flow_l_min: number; auto_stop: boolean; stop_command_id: string;

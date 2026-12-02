@@ -574,6 +574,9 @@ class AlertSettingsBody(BaseModel):
     alert_phones: list[str] = Field(default_factory=list, max_length=10)
     water_price_sar_m3: float | None = Field(default=None, ge=0, le=1000)
     sms_from_number: str = Field(default="", max_length=20)
+    whatsapp_enabled: bool = True
+    whatsapp_from: str = Field(default="", max_length=20)
+    whatsapp_content_sid: str = Field(default="", max_length=40)
 
 
 SENDER_RE = re.compile(r"^(\+[1-9]\d{7,14}|[A-Za-z0-9 ]{1,11})$")
@@ -601,9 +604,19 @@ async def alerts_settings(body: AlertSettingsBody):
         frm = "+" + frm[2:]
     if frm and not SENDER_RE.match(frm):
         raise HTTPException(400, "رقم المُرسِل غير صالح: استخدم الصيغة الدولية ‎+XXXXXXXX أو اسم مرسل حتى 11 حرفًا إنجليزيًا.")
-    await db.settings.update_one({"_id": "main"}, {"$set": {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm}})
+    wa = re.sub(r"[\s\-()]", "", body.whatsapp_from)
+    if wa.startswith("00"):
+        wa = "+" + wa[2:]
+    if body.whatsapp_content_sid and not re.match(r"^HX[0-9a-fA-F]{32}$", body.whatsapp_content_sid.strip()):
+        raise HTTPException(400, "معرّف القالب غير صالح: يبدأ بـ HX ويليه 32 حرفًا.")
+    body.whatsapp_content_sid = body.whatsapp_content_sid.strip()
+    if wa and not PHONE_RE.match(wa):
+        raise HTTPException(400, "رقم واتساب المُرسِل غير صالح: استخدم الصيغة الدولية ‎+XXXXXXXX.")
+    await db.settings.update_one({"_id": "main"}, {"$set": {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm,
+                                                            "whatsapp_enabled": body.whatsapp_enabled, "whatsapp_from": wa,
+                                                            "whatsapp_content_sid": body.whatsapp_content_sid}})
     await log("alert_settings_changed", {"phones": len(phones), "price_set": body.water_price_sar_m3 is not None})
-    return {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm}
+    return {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm, "whatsapp_enabled": body.whatsapp_enabled, "whatsapp_from": wa, "whatsapp_content_sid": body.whatsapp_content_sid}
 
 
 @router.get("/notifications")
@@ -611,6 +624,7 @@ async def notifications(limit: int = 20):
     rows = await db.notifications.find({}, {"_id": 0}).sort("at", -1).to_list(max(1, min(limit, 100)))
     s = await get_settings()
     return {"configured": notify.configured(s), "sender_source": "settings" if s.get("sms_from_number") else ("secret" if notify.sender() else "none"),
+            "whatsapp_sender": notify.wa_sender(s), "whatsapp_sandbox": notify.wa_sender(s) == notify.WA_SANDBOX,
             "items": [clean(r) for r in rows]}
 
 
@@ -621,7 +635,7 @@ async def notifications_test(body: PinBody):
         raise HTTPException(401, "رمز التشغيل غير صحيح.")
     if not s.get("alert_phones"):
         raise HTTPException(400, "أضف رقم جوال واحدًا على الأقل.")
-    return {"configured": notify.configured(s), "results": await notify.notify_all("test", "ريّان: رسالة اختبار لتنبيهات التسرب. إذا وصلتك فالتنبيهات تعمل.")}
+    return {"configured": notify.configured(s), "results": await notify.notify_all("test", "ريّان: رسالة اختبار لتنبيهات التسرب. إذا وصلتك فالتنبيهات تعمل.")}  # SMS, then WhatsApp if SMS fails
 
 
 class ResolveBody(BaseModel):

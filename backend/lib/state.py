@@ -13,7 +13,7 @@ DEFAULT_SETTINGS = {
     "_id": "main", "mode": "simulation", "replay_index": None, "sim_speed": 60,
     "daily_budget_l": 100.0, "max_duration_min": 60, "max_volume_l": 60.0, "command_expiry_s": 60,
     "physical_control_enabled": False, "independent_valves": False, "tds_threshold_ppm": None,
-    "baseline": None, "leak_flow_factor": 1.5, "alert_phones": ["+966501686944"], "sms_from_number": "", "water_price_sar_m3": None, "overvolume_factor": 1.2, "site_lat": 24.72, "site_lon": 46.62, "timezone": "Asia/Riyadh",
+    "baseline": None, "leak_flow_factor": 1.5, "alert_phones": ["+966501686944"], "sms_from_number": "", "whatsapp_enabled": True, "whatsapp_from": "", "whatsapp_content_sid": "", "water_price_sar_m3": None, "overvolume_factor": 1.2, "site_lat": 24.72, "site_lon": 46.62, "timezone": "Asia/Riyadh",
     "pin_hash": hashlib.sha256(b"1234").hexdigest(),
     "calibration": {"soil_a": "not_calibrated", "soil_b": "not_calibrated", "flow": "not_calibrated",
                     "tds": "not_calibrated", "dht": "not_calibrated"},

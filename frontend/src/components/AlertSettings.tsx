@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, apiGet, apiPost, apiPut } from "@/lib/api";
@@ -17,22 +18,28 @@ export default function AlertSettings({ settings, pin }: { settings?: Settings; 
   const [phones, setPhones] = useState<string[]>([]);
   const [price, setPrice] = useState("");
   const [from, setFrom] = useState("");
+  const [waOn, setWaOn] = useState(true);
+  const [waFrom, setWaFrom] = useState("");
+  const [waTpl, setWaTpl] = useState("");
   const n = useQuery({ queryKey: ["notifications"], queryFn: () => apiGet<Notifications>("/notifications") });
   useEffect(() => {
     if (!settings) return;
     setPhones(settings.alert_phones.length ? settings.alert_phones : [""]);
     setPrice(settings.water_price_sar_m3 == null ? "" : String(settings.water_price_sar_m3));
     setFrom(settings.sms_from_number ?? "");
+    setWaOn(settings.whatsapp_enabled ?? true);
+    setWaFrom(settings.whatsapp_from ?? "");
+    setWaTpl(settings.whatsapp_content_sid ?? "");
   }, [settings]);
 
   const save = useMutation({
-    mutationFn: () => apiPut<{ alert_phones: string[] }>("/settings/alerts", { pin, alert_phones: phones.map((p) => p.trim()).filter(Boolean), water_price_sar_m3: price === "" ? null : Number(price), sms_from_number: from.trim() }),
+    mutationFn: () => apiPut<{ alert_phones: string[] }>("/settings/alerts", { pin, alert_phones: phones.map((p) => p.trim()).filter(Boolean), water_price_sar_m3: price === "" ? null : Number(price), sms_from_number: from.trim(), whatsapp_enabled: waOn, whatsapp_from: waFrom.trim(), whatsapp_content_sid: waTpl.trim() }),
     onSuccess: (r) => { toast.success("تم حفظ أرقام التنبيه وسعر المياه"); setPhones(r.alert_phones.length ? r.alert_phones : [""]); ["settings", "reports-weekly", "notifications"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); },
     onError: (e) => toast.error(err(e)),
   });
   const test = useMutation({
     mutationFn: () => apiPost<{ configured: boolean; results: Notification[] }>("/notifications/test", { pin }),
-    onSuccess: (r) => { r.results.every((x) => x.status === "sent") ? toast.success("أُرسلت رسالة الاختبار") : toast.warning(r.configured ? "تعذر إرسال بعض الرسائل" : "خدمة الرسائل غير مفعلة بعد — لم تُرسل رسائل"); qc.invalidateQueries({ queryKey: ["notifications"] }); },
+    onSuccess: (r) => { r.results.some((x) => x.status === "sent") ? toast.success(r.results.some((x) => x.channel === "whatsapp") ? "وصلت الرسالة عبر واتساب" : "أُرسلت رسالة الاختبار") : toast.warning(r.configured ? "تعذر إرسال بعض الرسائل" : "خدمة الرسائل غير مفعلة بعد — لم تُرسل رسائل"); qc.invalidateQueries({ queryKey: ["notifications"] }); },
     onError: (e) => toast.error(err(e)),
   });
 
@@ -62,6 +69,22 @@ export default function AlertSettings({ settings, pin }: { settings?: Settings; 
           {n.data?.sender_source === "secret" && !from && " حاليًا يُستخدم الرقم المحفوظ في المفاتيح."}
         </p>
       </div>
+      <div className="mt-4 max-w-md rounded-lg border border-line bg-cream/60 p-3" data-testid="whatsapp-settings">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Checkbox checked={waOn} onCheckedChange={(v) => setWaOn(v === true)} data-testid="whatsapp-enabled" />
+          واتساب كخيار احتياطي إذا فشلت الرسالة النصية
+        </label>
+        <Label className="mt-3 block">رقم واتساب المُرسِل (Twilio)</Label>
+        <Input dir="ltr" className="num w-56 text-left" value={waFrom} disabled={!waOn} onChange={(e) => setWaFrom(e.target.value)} placeholder="+14155238886" data-testid="whatsapp-from-input" />
+        <p className="mt-1 text-[11px] text-moss" data-testid="whatsapp-hint">
+          {n.data?.whatsapp_sandbox
+            ? "يُستخدم حاليًا رقم الاختبار من Twilio (‎+14155238886). لكي تصلك الرسائل: أرسل من جوالك كلمة الانضمام (join …) الظاهرة في Twilio Console ← Messaging ← Try WhatsApp إلى هذا الرقم مرة واحدة."
+            : "رقم واتساب معتمد في حسابك على Twilio."}
+        </p>
+        <Label className="mt-3 block">معرّف قالب واتساب المعتمد (Content SID)</Label>
+        <Input dir="ltr" className="num w-72 text-left" value={waTpl} disabled={!waOn} onChange={(e) => setWaTpl(e.target.value)} placeholder="HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" data-testid="whatsapp-template-input" />
+        <p className="mt-1 text-[11px] text-moss">واتساب يشترط قالبًا معتمدًا للرسائل التي يبدأها النظام. أنشئ قالبًا في Twilio ← Content Template Builder فيه متغير واحد {"{{1}}"} لنص التنبيه، ثم الصق معرّفه هنا.</p>
+      </div>
       <div className="mt-4 max-w-xs">
         <Label>سعر المياه (ريال لكل متر مكعب)</Label>
         <Input type="number" step="0.01" min="0" className="num" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="مثال: 6" data-testid="water-price-input" />
@@ -76,7 +99,7 @@ export default function AlertSettings({ settings, pin }: { settings?: Settings; 
       {n.data?.items.length ? (
         <ul className="mt-1 space-y-1 text-xs" data-testid="sms-log">
           {n.data.items.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-x-2"><span className="num" dir="ltr">{x.to}</span><span>{x.kind === "test" ? "اختبار" : "تسرب"}</span>
+            <li key={x.id} className="flex flex-wrap gap-x-2"><span className="num" dir="ltr">{x.to}</span><span>{x.kind === "test" ? "اختبار" : "تسرب"}</span><span className="rounded bg-cream px-1">{x.channel === "whatsapp" ? "واتساب" : "SMS"}</span>
               <span className={x.status === "sent" ? "text-leaf-deep" : "text-[#b45309]"}>{STATUS[x.status]}</span>
               {x.detail && <span className="text-moss">{x.detail}</span>}<span className="num text-moss">{fmtTime(x.at)}</span></li>
           ))}
