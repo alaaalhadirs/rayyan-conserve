@@ -16,7 +16,7 @@ interface Props {
   transfer?: boolean;                  // experience A -> B
   simulated?: { zone: string; vwc: number; status: ZoneStatus; label: string } | null;
   pump?: { power_w: number; flow_l_min: number } | null;
-  run?: { zone_id: string; delivered_l: number; target_l: number; mode: string } | null;
+  run?: { zone_id: string; delivered_l: number; target_l: number; mode: string; energy_wh?: number; energy_measured?: boolean } | null;
   canIrrigate?: boolean;
   blockReason?: string;
   onIrrigate?: (zoneId: string, volume: number, action: ActionKey) => void;
@@ -265,7 +265,7 @@ export default function Garden({ zones, selected, onSelect, irrigatingZone, syst
                 <div className="mt-2 space-y-1 rounded-lg bg-water-soft p-2 text-[11px] text-navy" data-testid={`garden-card-run-${z.id}`}>
                   <div className="flex items-center gap-1 font-bold"><Droplets className="size-3.5 anim-pulse" />الري جارٍ {myRun.mode === "simulation" ? "(محاكاة)" : ""}</div>
                   <div className="flex justify-between gap-1"><span>المياه المستهلكة</span><b className="num whitespace-nowrap" data-testid={`garden-run-water-${z.id}`}>{myRun.delivered_l.toFixed(1)} / {liters(myRun.target_l)}</b></div>
-                  {pump && <div className="flex justify-between"><span>الكهرباء التقديرية</span><b className="num whitespace-nowrap" data-testid={`garden-run-energy-${z.id}`}>{wh(energy(myRun.delivered_l) ?? 0)}</b></div>}
+                  <div className="flex justify-between"><span>{myRun.energy_measured ? "الكهرباء (مقاسة)" : "الكهرباء التقديرية"}</span><b className="num whitespace-nowrap" data-testid={`garden-run-energy-${z.id}`}>{wh(myRun.energy_wh ?? energy(myRun.delivered_l) ?? 0)}</b></div>
                 </div>
               ) : needs && z.rec ? (
                 <div className="mt-2 rounded-lg border border-[#f3d48a] bg-[#fffaeb] p-2" data-testid={`garden-card-rec-${z.id}`}>

@@ -2,7 +2,8 @@
 import csv
 import hashlib
 import io
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -10,8 +11,8 @@ from pydantic import BaseModel, Field
 
 from lib import engine
 from lib.db import db
-from lib.state import (ACTIVE, advance_run, aware, budget, check_pin, clean, decisions, get_settings, latest_telemetry, log,
-                       new_id, now, priority, public_settings, zone_states)
+from lib.state import (ACTIVE, NOMINAL_FLOW, advance_run, aware, budget, check_pin, clean, decisions, get_settings, latest_telemetry, log,
+                       new_id, now, priority, public_settings, run_energy, zone_states)
 
 router = APIRouter()
 
@@ -50,7 +51,9 @@ class SettingsUpdate(BaseModel):
     command_expiry_s: int | None = None
     sim_speed: int | None = None
     tds_threshold_ppm: float | None = None
-    pump_power_w: float | None = None
+    pump_power_w: float | None = Field(default=None, ge=0, le=3000)
+    leak_flow_factor: float | None = Field(default=None, ge=1.1, le=5)
+    overvolume_factor: float | None = Field(default=None, ge=1.05, le=3)
     physical_control_enabled: bool | None = None
     independent_valves: bool | None = None
     site_lat: float | None = None
@@ -101,13 +104,12 @@ async def compute_alerts(s, states, decs, runs) -> list[dict]:
             add(f"fail-{r['id']}", "تعذر تنفيذ الري", "critical", n, r.get("failure", ""), "تحقق من اتصال الجهاز وأعد المحاولة.")
         if r.get("no_flow"):
             add(f"noflow-{r['id']}", "المضخة تعمل دون تدفق", "critical", n, "أبلغ الجهاز عن تشغيل المضخة مع تدفق صفري.", "أوقف المضخة وافحص الخط والمصدر.")
-        if (r.get("delivered_l") or 0) > r["target_l"] * 1.2:
-            add(f"overvol-{r['id']}", "استهلاك أكبر من المخطط", "critical", n, "تجاوز الماء المضخوخ 120% من الهدف — احتمال تسرب.", "افحص الأنابيب.")
     tel = await latest_telemetry()
     if tel and s["tds_threshold_ppm"] and tel.get("tds_ppm") and tel["tds_ppm"] > s["tds_threshold_ppm"]:
         add("tds", "تجاوز حد TDS", "warning", "جودة المياه", f"TDS = {tel['tds_ppm']:.0f} ppm أعلى من الحد المضبوط.", "راجع مصدر المياه؛ TDS وحده لا يحدد صلاحية الماء.")
-    if s["mode"] == "live" and tel and (tel.get("flow_l_min") or 0) > 0.1 and not any(r["status"] in ACTIVE for r in runs):
-        add("unexpected-flow", "تدفق مياه غير متوقع", "critical", "النظام", "يوجد تدفق بدون عملية ري نشطة.", "افحص الصمام والمضخة.")
+    for lk in await db.leaks.find({"resolved": False}, {"_id": 0}).sort("at", -1).to_list(20):
+        add(f"leak-{lk['id']}", lk["title"], "critical", lk["target"], lk["explanation"] + " أُرسل أمر إيقاف تلقائي للمضخة.",
+            "افحص الأنابيب والصمامات والرشاشات، ثم أغلق الحادثة من صفحة التقارير.")
     b = await budget(s)
     if b["remaining_l"] <= 0:
         add("budget", "نفاد ميزانية المياه اليومية", "warning", "النظام", "الميزانية المضبوطة لليوم استُهلكت.", "راجع الميزانية في الإعدادات.")
@@ -139,13 +141,36 @@ async def dashboard():
         "mode": s["mode"], "physical_control_enabled": s["physical_control_enabled"], "independent_valves": s["independent_valves"],
         "device": {"connected": device_age is not None and device_age < 120, "last_seen_s": device_age},
         "zones": [{"id": z, "name": engine.ZONE_NAMES[z], "state": states[z], "decision": decs[z]} for z in engine.ZONES],
-        "priority": priority(states, decs), "run": clean(focus), "water": await water_summary(s),
+        "priority": priority(states, decs), "run": clean({**focus, "energy_wh": run_energy(focus, s)[0], "energy_measured": run_energy(focus, s)[1]}) if focus else None, "water": await water_summary(s),
         "alerts": alerts[:6], "alert_count": len([a for a in alerts if a["status"] == "active"]),
         "history": [clean(h) for h in hist], "share_offer": await share_offer(),
         "replay": {"index": s["replay_index"], "total": len(rp), "issued_at": rp.iloc[s["replay_index"]]["issued_at"].isoformat()},
         "sim_speed": s["sim_speed"], "horizon_min": engine.info()["horizon_min"],
-        "pump": {"power_w": s["pump_power_w"], "flow_l_min": 1.0, "basis": "قدرة اسمية يحددها المشغل — ليست قراءة عداد كهرباء"},
+        "pump": await pump_info(s), "energy": await energy_today(s),
     }
+
+
+async def pump_info(s):
+    t = await db.telemetry.find_one({"power_w": {"$ne": None}}, sort=[("received_at", -1)])
+    fresh = bool(t) and (now() - aware(t["received_at"])).total_seconds() < 120
+    return {"power_w": s["pump_power_w"], "flow_l_min": NOMINAL_FLOW, "meter_connected": fresh,
+            "measured_power_w": t["power_w"] if fresh else None,
+            "basis": "قراءة عداد الكهرباء من الجهاز" if fresh else "قدرة اسمية يحددها المشغل — ليست قراءة عداد كهرباء"}
+
+
+def local_day_start(s):
+    tz = ZoneInfo(s.get("timezone") or "UTC")
+    return datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+async def energy_today(s):
+    rows = await db.runs.find({"created_at": {"$gte": local_day_start(s)}, "mode": s["mode"]}).to_list(500)
+    meas = est = 0.0
+    for r in rows:
+        wh, m = run_energy(r, s)
+        meas, est = (meas + wh, est) if m else (meas, est + wh)
+    return {"today_wh": round(meas + est, 2), "measured_wh": round(meas, 2), "estimated_wh": round(est, 2),
+            "basis": "مقاس من عداد الجهاز" if est == 0 and meas > 0 else ("تقدير من القدرة الاسمية" if meas == 0 else "مختلط: مقاس + تقديري")}
 
 
 async def water_summary(s):
@@ -523,13 +548,61 @@ async def report_data(days: int):
             "postponements": [clean(d) for d in defers],
             "predicted_vs_measured": [{"zone": r["zone_id"], "expected": r.get("expected_after_vwc"), "measured": r["verification"]["measured_after_vwc"],
                                        "basis": r["verification"]["basis"], "at": aware(r["created_at"]).isoformat()} for r in verified],
-            "experiences": exps, "abnormal": [clean(r) for r in runs if r["status"] in ("failed", "emergency_stopped") or r.get("no_flow")],
+            "experiences": exps, "abnormal": [clean(r) for r in runs if r["status"] in ("failed", "emergency_stopped", "leak_stopped") or r.get("no_flow")],
             "baseline": base,
             "savings": None if not base else {"baseline_l": base["liters_per_day"] * days, "used_l": round(total, 2),
                                               "saved_l": round(base["liters_per_day"] * days - total, 2),
                                               "label": "محاكاة" if by_mode["live"] == 0 else "مقاس/مختلط"},
             "zone_attribution_note": "المضخة مشتركة: نسب الاستهلاك للمناطق مبني على المنطقة المطلوبة في الأمر وليس عداد مستقل لكل منطقة.",
             "runs": [clean(r) for r in runs]}
+
+
+@router.get("/reports/weekly")
+async def reports_weekly(days: int = 7, mode: str | None = None):
+    """Per-day, per-zone water (L) and electricity (Wh) for the last `days` local days."""
+    s = await get_settings()
+    days = max(1, min(days, 31))
+    mode = mode if mode in ("simulation", "live") else s["mode"]
+    tz = ZoneInfo(s.get("timezone") or "UTC")
+    start = local_day_start(s) - timedelta(days=days - 1)
+    rows = await db.runs.find({"created_at": {"$gte": start}, "mode": mode}, {"_id": 0}).to_list(5000)
+    keys = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
+    out = {k: {"date": k, **{f"{z}_l": 0.0 for z in engine.ZONES}, **{f"{z}_wh": 0.0 for z in engine.ZONES}} for k in keys}
+    measured = estimated = 0
+    for r in rows:
+        k = aware(r["created_at"]).astimezone(tz).strftime("%Y-%m-%d")
+        if k not in out or r["zone_id"] not in engine.ZONES:
+            continue
+        wh, m = run_energy(r, s)
+        out[k][f"{r['zone_id']}_l"] = round(out[k][f"{r['zone_id']}_l"] + float(r.get("delivered_l") or 0), 2)
+        out[k][f"{r['zone_id']}_wh"] = round(out[k][f"{r['zone_id']}_wh"] + wh, 2)
+        measured, estimated = (measured + 1, estimated) if m else (measured, estimated + 1)
+    return {"mode": mode, "days": list(out.values()),
+            "totals": {z: {"water_l": round(sum(d[f"{z}_l"] for d in out.values()), 2), "energy_wh": round(sum(d[f"{z}_wh"] for d in out.values()), 2)} for z in engine.ZONES},
+            "energy_basis": "مقاس من عداد الجهاز" if measured and not estimated else ("تقدير من القدرة الاسمية للمضخة" if not measured else "مختلط: بعض العمليات مقاسة وبعضها تقديري"),
+            "water_basis": "قيم محاكاة وليست استهلاكًا مقاسًا" if mode == "simulation" else "من عداد التدفق في الجهاز",
+            "zone_note": "المضخة مشتركة: الاستهلاك يُنسب للمنطقة المطلوبة في الأمر."}
+
+
+class ResolveBody(BaseModel):
+    pin: str
+    note: str = ""
+
+
+@router.get("/leaks")
+async def leaks_list(limit: int = 50):
+    return [clean(x) for x in await db.leaks.find({}, {"_id": 0}).sort("at", -1).to_list(max(1, min(limit, 200)))]
+
+
+@router.post("/leaks/{leak_id}/resolve")
+async def leak_resolve(leak_id: str, body: ResolveBody):
+    if not check_pin(await get_settings(), body.pin):
+        raise HTTPException(401, "رمز التشغيل غير صحيح.")
+    res = await db.leaks.update_one({"id": leak_id, "resolved": False}, {"$set": {"resolved": True, "resolved_at": now(), "note": body.note}})
+    if not res.matched_count:
+        raise HTTPException(404, "الحادثة غير موجودة أو مغلقة")
+    await log("leak_resolved", {"leak_id": leak_id})
+    return {"ok": True}
 
 
 @router.get("/reports")

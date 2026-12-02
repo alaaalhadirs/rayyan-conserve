@@ -29,3 +29,8 @@ Docs: docs/MODEL.md, docs/IOT_API.md, docs/STATUS.md.
 - Overlay zone cards: moisture, status, recommendation; when a zone needs irrigation (irrigate_now/defer/review with volume>0) the card shows water (L), duration (min), estimated electricity (Wh) and a "تنفيذ الري" button (same POST /api/runs flow; live mode still PIN + physical-control gate).
 - Electricity = settings.pump_power_w (default 35 W, operator-set nominal, NOT a meter reading) × volume/flow(1 L/min)/60. Dashboard returns `pump {power_w, flow_l_min, basis}`; Settings has pump_power_w.
 - Fix: POST /api/runs no longer 500s in live mode when live state has null trend/forecast fields (expected_after_vwc → null).
+
+## v2.2 — Weekly chart, measured electricity, leak detection
+- GET /api/reports/weekly?days=7&mode= → per local day (settings.timezone) per zone water L + Wh, totals, energy_basis (measured/estimated/mixed). Reports page: WeeklyChart (recharts, mode toggle) + LeakPanel.
+- ESP32 telemetry accepts power_w (W) and energy_wh (cumulative Wh per command); complete accepts energy_wh. Run energy = measured energy_wh if reported else pump_power_w × litres/flow/60 (state.run_energy). Dashboard: pump {meter_connected, measured_power_w, ...}, energy {today_wh, measured_wh, estimated_wh, basis}. Devices lists "عداد كهرباء المضخة".
+- Leak detection (live mode, every telemetry): flow_pump_off, flow_no_run, high_flow (> 1 L/min × leak_flow_factor 1.5), over_volume (delivered > target × overvolume_factor 1.2). Each new incident → db.leaks + critical alert (leak-<id>) + automatic stop/emergency_stop command (reason leak:<type>) + run status leak_stopped + history. Close via POST /api/leaks/{id}/resolve {pin}. GET /api/leaks.

@@ -13,7 +13,7 @@ DEFAULT_SETTINGS = {
     "_id": "main", "mode": "simulation", "replay_index": None, "sim_speed": 60,
     "daily_budget_l": 100.0, "max_duration_min": 60, "max_volume_l": 60.0, "command_expiry_s": 60,
     "physical_control_enabled": False, "independent_valves": False, "tds_threshold_ppm": None,
-    "baseline": None, "pump_power_w": 35.0, "site_lat": 24.72, "site_lon": 46.62, "timezone": "Asia/Riyadh",
+    "baseline": None, "pump_power_w": 35.0, "leak_flow_factor": 1.5, "overvolume_factor": 1.2, "site_lat": 24.72, "site_lon": 46.62, "timezone": "Asia/Riyadh",
     "pin_hash": hashlib.sha256(b"1234").hexdigest(),
     "calibration": {"soil_a": "not_calibrated", "soil_b": "not_calibrated", "flow": "not_calibrated",
                     "tds": "not_calibrated", "dht": "not_calibrated"},
@@ -179,6 +179,15 @@ def priority(states: dict, decs: dict) -> dict | None:
 
 # ---------------- runs ----------------
 ACTIVE = ("awaiting_device", "running")
+NOMINAL_FLOW = 1.0  # L/min, matches the dataset irrigation profile
+
+
+def run_energy(r: dict, s: dict) -> tuple[float, bool]:
+    """(Wh, measured). Measured only when the ESP32 power meter reported energy for this run."""
+    m = r.get("energy_wh_measured")
+    if m is not None:
+        return round(float(m), 2), True
+    return round(float(s["pump_power_w"]) * float(r.get("delivered_l") or 0) / float(r.get("flow_l_min") or NOMINAL_FLOW) / 60, 2), False
 
 
 async def advance_run(r: dict, s: dict) -> dict:

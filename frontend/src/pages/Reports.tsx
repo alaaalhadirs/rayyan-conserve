@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import LeakPanel from "@/components/LeakPanel";
+import WeeklyChart from "@/components/WeeklyChart";
 import { apiGet, apiPost } from "@/lib/api";
 import { RUN_STATUS, fmtTime, liters, pct, zoneName } from "@/lib/format";
 import type { Alert, Report } from "@/lib/types";
@@ -45,6 +47,8 @@ export default function Reports() {
           </div>
         </section>
       )}
+      <WeeklyChart />
+      <LeakPanel />
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-line bg-white p-4">
           <h2 className="font-bold">المتوقع مقابل المسجل</h2>

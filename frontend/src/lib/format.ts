@@ -22,6 +22,6 @@ export const STATUS: Record<ZoneStatus, { label: string; fill: string; soft: str
 
 export const RUN_STATUS: Record<string, string> = {
   ready: "جاهز للتنفيذ", awaiting_device: "بانتظار استجابة الجهاز", running: "قيد التنفيذ", stopped: "متوقف",
-  completed: "مكتمل", awaiting_verification: "بانتظار التحقق", verified: "تم التحقق", failed: "تعذر التنفيذ",
+  completed: "مكتمل", leak_stopped: "أُوقف تلقائيًا (تسرب)", awaiting_verification: "بانتظار التحقق", verified: "تم التحقق", failed: "تعذر التنفيذ",
   emergency_stopped: "إيقاف طارئ",
 };

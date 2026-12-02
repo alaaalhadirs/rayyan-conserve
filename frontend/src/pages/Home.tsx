@@ -71,7 +71,7 @@ export default function Home() {
   const w = d?.water;
   const used = w ? Math.min(100, (w.consumed_l / w.budget_l) * 100) : 0;
   const reserved = w ? Math.min(100 - used, (w.reserved_l / w.budget_l) * 100) : 0;
-  const energyToday = w && d ? (d.pump.power_w * (w.consumed_l / d.pump.flow_l_min)) / 60 : null;
+  const energyToday = d ? d.energy.today_wh : null;
 
   return (
     <div className="space-y-4">
@@ -123,8 +123,8 @@ export default function Home() {
             {w && (
               <div className="mt-2 flex flex-wrap gap-2 px-2 text-xs" data-testid="garden-consumption">
                 <span className="flex items-center gap-1.5 rounded-full bg-water-soft px-3 py-1 text-navy"><Droplets className="size-3.5" />مياه اليوم <b className="num" data-testid="garden-water-today">{liters(w.consumed_l)}</b>{!w.measured && " (محاكاة)"}</span>
-                <span className="flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-3 py-1 text-[#78350f]"><Zap className="size-3.5" />كهرباء تقديرية <b className="num" data-testid="garden-energy-today">{energyToday == null ? "—" : `${energyToday.toFixed(1)} واط·ساعة`}</b></span>
-                <span className="self-center text-[11px] text-moss">{d?.pump.basis} ({d?.pump.power_w} واط)</span>
+                <span className="flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-3 py-1 text-[#78350f]"><Zap className="size-3.5" />{d?.energy.measured_wh ? "كهرباء اليوم" : "كهرباء تقديرية"} <b className="num" data-testid="garden-energy-today">{energyToday == null ? "—" : `${energyToday.toFixed(1)} واط·ساعة`}</b></span>
+                <span className="self-center text-[11px] text-moss" data-testid="garden-energy-basis">{d?.pump.meter_connected ? `عداد الكهرباء متصل: ${d.pump.measured_power_w ?? 0} واط الآن` : `${d?.pump.basis} (${d?.pump.power_w} واط)`} · {d?.energy.basis}</span>
               </div>
             )}
             <Garden

@@ -31,7 +31,7 @@ export interface Run {
   created_at: string; started_at?: string; ended_at?: string; duration_min?: number; sim_elapsed_min?: number; pre_vwc: number;
   expected_after_vwc: number | null; progress_basis: "simulated_flow" | "measured_flow"; shared_pump: boolean; sim_speed: number;
   verification?: Verification; verify_due_in_sim_min?: number; verify_due_at?: string; failure?: string; no_flow?: boolean;
-  flow_l_min_measured?: number | null;
+  flow_l_min_measured?: number | null; energy_wh?: number; energy_measured?: boolean; energy_wh_measured?: number | null; power_w_measured?: number | null;
 }
 export interface Savings { status: "unavailable" | "simulated" | "measured"; message: string; baseline_l?: number; used_l?: number; saved_l?: number; saved_pct?: number }
 export interface Water {
@@ -57,7 +57,8 @@ export interface Dashboard {
   priority: { zone: string; name: string; reason: string } | null; run: Run | null; water: Water;
   alerts: Alert[]; alert_count: number; history: HistoryItem[]; share_offer: ShareOffer | null;
   replay: { index: number; total: number; issued_at: string }; sim_speed: number; horizon_min: number;
-  pump: { power_w: number; flow_l_min: number; basis: string };
+  pump: { power_w: number; flow_l_min: number; basis: string; meter_connected: boolean; measured_power_w: number | null };
+  energy: { today_wh: number; measured_wh: number; estimated_wh: number; basis: string };
 }
 export interface SimResult {
   zone_id: string; initial_vwc: number; before_vwc: number; after_vwc: number | null; volume_l: number; duration_min: number;
@@ -74,7 +75,7 @@ export interface ShareEval {
 export interface ReplayData { label: string; index: number; points: { i: number; t: string; a: number; b: number; a_action: string; b_action: string }[] }
 export interface Settings {
   mode: Mode; replay_index: number; sim_speed: number; daily_budget_l: number; max_duration_min: number; max_volume_l: number;
-  command_expiry_s: number; physical_control_enabled: boolean; independent_valves: boolean; tds_threshold_ppm: number | null; pump_power_w: number;
+  command_expiry_s: number; physical_control_enabled: boolean; independent_valves: boolean; tds_threshold_ppm: number | null; pump_power_w: number; leak_flow_factor: number; overvolume_factor: number;
   baseline: { liters_per_day: number; source: string; note: string; set_at: string } | null; site_lat: number; site_lon: number;
   timezone: string; calibration: Record<string, string>; zones: Record<string, { name: string; plant: string; area_m2: number; root_depth_m: number }>;
 }
@@ -108,3 +109,13 @@ export interface ImportPreview {
   fields: Record<string, string>; classes: Record<string, string>; issues: string[]; unit_note: string | null; missing: Record<string, number>; duplicates_in_file: number;
 }
 export interface ImportRecord { id: string; filename: string; rows: number; imported: number; skipped_duplicates: number; classification: string; zone: string | null; at: string; note: string; issues: string[] }
+export interface WeeklyDay { date: string; Z01_l: number; Z02_l: number; Z01_wh: number; Z02_wh: number }
+export interface Weekly {
+  mode: Mode; days: WeeklyDay[]; totals: Record<"Z01" | "Z02", { water_l: number; energy_wh: number }>;
+  energy_basis: string; water_basis: string; zone_note: string;
+}
+export interface Leak {
+  id: string; type: "flow_pump_off" | "flow_no_run" | "high_flow" | "over_volume"; title: string; explanation: string;
+  zone_id: string | null; target: string; run_id: string | null; flow_l_min: number; auto_stop: boolean; stop_command_id: string;
+  at: string; resolved: boolean; resolved_at?: string; note?: string;
+}
