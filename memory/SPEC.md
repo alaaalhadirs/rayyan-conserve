@@ -31,7 +31,7 @@ Docs: docs/MODEL.md, docs/IOT_API.md, docs/STATUS.md.
 
 ## v2.2 — Weekly chart, leak detection, SMS, water cost (electricity feature fully REMOVED at user request)
 - GET /api/reports/weekly?days=7&mode= → per local day per zone water L, totals, price_sar_m3, costs {days[{date,Z01_sar,Z02_sar}], totals} (null when no price), cost_basis. Reports: WeeklyChart (water + cost charts) + LeakPanel.
-- Settings: PUT /api/settings/alerts {pin, alert_phones[≤10, E.164; 05XXXXXXXX auto→+966], water_price_sar_m3|null}. Default phone +966501686944.
+- Settings: PUT /api/settings/alerts {pin, sms_from_number (Twilio sender; empty → TWILIO_FROM_NUMBER secret), alert_phones[≤10, E.164; 05XXXXXXXX auto→+966], water_price_sar_m3|null}. Default phone +966501686944.
 - SMS (lib/notify.py, Twilio Messages REST via httpx; env TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER): every new leak → SMS to all alert_phones (non-blocking); results in db.notifications (masked numbers). GET /api/notifications {configured, items}; POST /api/notifications/test {pin}. Without keys status=not_configured (nothing sent).
 - Garden: dashboard.leaks (unresolved) → red pulsing zone + "!" ripple + card badge; system-level leak → red ripple on pump.
 - Leak detection (live mode, every telemetry): flow_pump_off, flow_no_run, high_flow (> 1 L/min × leak_flow_factor 1.5), over_volume (delivered > target × overvolume_factor 1.2). Each new incident → db.leaks + critical alert (leak-<id>) + automatic stop/emergency_stop command (reason leak:<type>) + run status leak_stopped + history. Close via POST /api/leaks/{id}/resolve {pin}. GET /api/leaks.

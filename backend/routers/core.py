@@ -573,8 +573,10 @@ class AlertSettingsBody(BaseModel):
     pin: str
     alert_phones: list[str] = Field(default_factory=list, max_length=10)
     water_price_sar_m3: float | None = Field(default=None, ge=0, le=1000)
+    sms_from_number: str = Field(default="", max_length=20)
 
 
+SENDER_RE = re.compile(r"^(\+[1-9]\d{7,14}|[A-Za-z0-9 ]{1,11})$")
 PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
@@ -594,15 +596,22 @@ async def alerts_settings(body: AlertSettingsBody):
             raise HTTPException(400, f"رقم غير صالح: {p} — استخدم الصيغة الدولية مثل ‎+9665XXXXXXXX")
         if p not in phones:
             phones.append(p)
-    await db.settings.update_one({"_id": "main"}, {"$set": {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3}})
+    frm = re.sub(r"[\s\-()]", "", body.sms_from_number) if body.sms_from_number.strip().startswith(("+", "0")) else body.sms_from_number.strip()
+    if frm.startswith("00"):
+        frm = "+" + frm[2:]
+    if frm and not SENDER_RE.match(frm):
+        raise HTTPException(400, "رقم المُرسِل غير صالح: استخدم الصيغة الدولية ‎+XXXXXXXX أو اسم مرسل حتى 11 حرفًا إنجليزيًا.")
+    await db.settings.update_one({"_id": "main"}, {"$set": {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm}})
     await log("alert_settings_changed", {"phones": len(phones), "price_set": body.water_price_sar_m3 is not None})
-    return {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3}
+    return {"alert_phones": phones, "water_price_sar_m3": body.water_price_sar_m3, "sms_from_number": frm}
 
 
 @router.get("/notifications")
 async def notifications(limit: int = 20):
     rows = await db.notifications.find({}, {"_id": 0}).sort("at", -1).to_list(max(1, min(limit, 100)))
-    return {"configured": notify.configured(), "items": [clean(r) for r in rows]}
+    s = await get_settings()
+    return {"configured": notify.configured(s), "sender_source": "settings" if s.get("sms_from_number") else ("secret" if notify.sender() else "none"),
+            "items": [clean(r) for r in rows]}
 
 
 @router.post("/notifications/test")
@@ -612,7 +621,7 @@ async def notifications_test(body: PinBody):
         raise HTTPException(401, "رمز التشغيل غير صحيح.")
     if not s.get("alert_phones"):
         raise HTTPException(400, "أضف رقم جوال واحدًا على الأقل.")
-    return {"configured": notify.configured(), "results": await notify.notify_all("test", "ريّان: رسالة اختبار لتنبيهات التسرب. إذا وصلتك فالتنبيهات تعمل.")}
+    return {"configured": notify.configured(s), "results": await notify.notify_all("test", "ريّان: رسالة اختبار لتنبيهات التسرب. إذا وصلتك فالتنبيهات تعمل.")}
 
 
 class ResolveBody(BaseModel):

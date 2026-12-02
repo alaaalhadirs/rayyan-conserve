@@ -10,24 +10,29 @@ from lib.state import get_settings, log, new_id, now
 _tasks: set = set()
 
 
-def configured() -> bool:
-    return all(os.environ.get(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"))
+def sender(s: dict | None = None) -> str:
+    """Sender set in Settings wins; falls back to the TWILIO_FROM_NUMBER secret."""
+    return ((s or {}).get("sms_from_number") or os.environ.get("TWILIO_FROM_NUMBER") or "").strip()
+
+
+def configured(s: dict | None = None) -> bool:
+    return bool(os.environ.get("TWILIO_ACCOUNT_SID") and os.environ.get("TWILIO_AUTH_TOKEN") and sender(s))
 
 
 def mask(phone: str) -> str:
     return phone[:4] + "•" * max(len(phone) - 7, 0) + phone[-3:]
 
 
-async def send_sms(to: str, body: str) -> tuple[str, str]:
+async def send_sms(to: str, body: str, s: dict | None = None) -> tuple[str, str]:
     """Returns (status, detail). status: sent | failed | not_configured."""
-    if not configured():
+    if not configured(s):
         return "not_configured", "مفاتيح خدمة الرسائل غير مضافة بعد"
     sid = os.environ["TWILIO_ACCOUNT_SID"]
     try:
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
                              auth=(sid, os.environ["TWILIO_AUTH_TOKEN"]),
-                             data={"To": to, "From": os.environ["TWILIO_FROM_NUMBER"], "Body": body})
+                             data={"To": to, "From": sender(s), "Body": body})
         if r.status_code in (200, 201):
             return "sent", r.json().get("sid", "")
         return "failed", str(r.json().get("message", r.text))[:200]
@@ -39,7 +44,7 @@ async def notify_all(kind: str, body: str, ref: str | None = None) -> list[dict]
     s = await get_settings()
     out = []
     for phone in s.get("alert_phones") or []:
-        status, detail = await send_sms(phone, body)
+        status, detail = await send_sms(phone, body, s)
         rec = {"id": new_id(), "kind": kind, "ref": ref, "to": mask(phone), "status": status, "detail": detail if status != "sent" else "",
                "body": body, "at": now()}
         await db.notifications.insert_one(rec)

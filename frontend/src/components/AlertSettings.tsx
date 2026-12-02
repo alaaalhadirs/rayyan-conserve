@@ -16,16 +16,18 @@ export default function AlertSettings({ settings, pin }: { settings?: Settings; 
   const qc = useQueryClient();
   const [phones, setPhones] = useState<string[]>([]);
   const [price, setPrice] = useState("");
+  const [from, setFrom] = useState("");
   const n = useQuery({ queryKey: ["notifications"], queryFn: () => apiGet<Notifications>("/notifications") });
   useEffect(() => {
     if (!settings) return;
     setPhones(settings.alert_phones.length ? settings.alert_phones : [""]);
     setPrice(settings.water_price_sar_m3 == null ? "" : String(settings.water_price_sar_m3));
+    setFrom(settings.sms_from_number ?? "");
   }, [settings]);
 
   const save = useMutation({
-    mutationFn: () => apiPut<{ alert_phones: string[] }>("/settings/alerts", { pin, alert_phones: phones.map((p) => p.trim()).filter(Boolean), water_price_sar_m3: price === "" ? null : Number(price) }),
-    onSuccess: (r) => { toast.success("تم حفظ أرقام التنبيه وسعر المياه"); setPhones(r.alert_phones.length ? r.alert_phones : [""]); ["settings", "reports-weekly"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); },
+    mutationFn: () => apiPut<{ alert_phones: string[] }>("/settings/alerts", { pin, alert_phones: phones.map((p) => p.trim()).filter(Boolean), water_price_sar_m3: price === "" ? null : Number(price), sms_from_number: from.trim() }),
+    onSuccess: (r) => { toast.success("تم حفظ أرقام التنبيه وسعر المياه"); setPhones(r.alert_phones.length ? r.alert_phones : [""]); ["settings", "reports-weekly", "notifications"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); },
     onError: (e) => toast.error(err(e)),
   });
   const test = useMutation({
@@ -51,6 +53,14 @@ export default function AlertSettings({ settings, pin }: { settings?: Settings; 
           </div>
         ))}
         <Button size="sm" variant="outline" disabled={phones.length >= 10} onClick={() => setPhones([...phones, ""])} data-testid="alert-phone-add"><Plus className="size-4" />إضافة رقم</Button>
+      </div>
+      <div className="mt-4 max-w-md">
+        <Label>رقم المُرسِل (Twilio)</Label>
+        <Input dir="ltr" className="num w-56 text-left" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="+1XXXXXXXXXX" data-testid="sms-from-input" />
+        <p className="mt-1 text-[11px] text-moss" data-testid="sms-from-hint">
+          يجب أن يكون رقمًا مشترى من Twilio (أو اسم مرسل مسجّل لديهم). رقم جوالك الشخصي يُستخدم كمستلم فقط ولا يمكن الإرسال منه.
+          {n.data?.sender_source === "secret" && !from && " حاليًا يُستخدم الرقم المحفوظ في المفاتيح."}
+        </p>
       </div>
       <div className="mt-4 max-w-xs">
         <Label>سعر المياه (ريال لكل متر مكعب)</Label>
