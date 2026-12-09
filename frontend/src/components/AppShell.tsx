@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, BrainCircuit, Cpu, FileBarChart, LayoutDashboard, Settings } from "lucide-react";
+import { BookOpen, BrainCircuit, Sparkles, Cpu, FileBarChart, LayoutDashboard, Settings } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import Assistant from "@/components/Assistant";
 import { apiGet } from "@/lib/api";
@@ -10,7 +10,8 @@ import type { Dashboard, Settings as S } from "@/lib/types";
 
 const LOGO = "https://customer-assets-agu9un31.emergentagent.net/job_c700767a-1159-4904-b335-5db1ed4ca0b0/artifacts/70406d6229c248d7_Corrected%20RAYYAN%20logo%20wordmark.png";
 const NAV = [
-  { to: "/", label: "لوحة التشغيل", icon: LayoutDashboard, id: "home" },
+  { to: "/dashboard", label: "لوحة التشغيل", icon: LayoutDashboard, id: "home" },
+  { to: "/agent", label: "العامل الذكي", icon: Sparkles, id: "agent" },
   { to: "/memory", label: "ذاكرة النظام", icon: BookOpen, id: "memory" },
   { to: "/reports", label: "التقارير", icon: FileBarChart, id: "reports" },
   { to: "/model", label: "النموذج", icon: BrainCircuit, id: "model" },
@@ -31,7 +32,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav className="flex gap-1 overflow-x-auto bg-white p-2 lg:mt-5 lg:flex-col lg:overflow-visible lg:bg-transparent lg:p-0">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === "/"} data-testid={`nav-${n.id}`}
+            <NavLink key={n.to} to={n.to} end={n.to === "/dashboard"} data-testid={`nav-${n.id}`}
               className={({ isActive }) => `flex shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors duration-150 ${isActive ? "border-l-4 border-leaf bg-meadow text-forest" : "text-forest/90 hover:bg-white"}`}>
               <n.icon className="size-5 text-moss" /> {n.label}
             </NavLink>
