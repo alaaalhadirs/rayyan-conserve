@@ -48,11 +48,11 @@ export default function Assistant() {
   return (
     <Sheet>
       <SheetTrigger render={<Button className="fixed bottom-6 left-6 z-40 h-12 gap-2 rounded-full bg-leaf-deep px-5 text-base text-white shadow-md hover:bg-forest" data-testid="assistant-open-button" />}>
-        مساعد ريّان <MessageCircle className="size-5" />
+        مساعد العامل الذكي <MessageCircle className="size-5" />
       </SheetTrigger>
       <SheetContent side="left" className="flex w-full flex-col sm:max-w-md" dir="rtl" data-testid="assistant-sheet">
         <SheetHeader>
-          <SheetTitle>مساعد ريّان</SheetTitle>
+          <SheetTitle>مساعد العامل الذكي</SheetTitle>
           <SheetDescription>يجيب عن أسئلة الري والتطبيق (قراءة فقط). لا يستطيع تشغيل المضخة أو تغيير الإعدادات.</SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-2 overflow-y-auto px-4" data-testid="assistant-messages">
