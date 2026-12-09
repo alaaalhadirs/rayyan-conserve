@@ -41,7 +41,7 @@ export default function SmartAgent() {
               <span className="rounded-lg bg-meadow px-3 py-2">الكمية الموصى بها: <b>{z.decision?.volume_l ?? 0} لتر</b></span>
               <span className="rounded-lg bg-meadow px-3 py-2">التوقيت: <b>{z.decision?.timing || "غير محدد"}</b></span>
             </div>
-            {z.decision?.warnings?.length > 0 && <p className="mt-3 text-xs text-amber-800">تنبيه: {z.decision.warnings.join("، ")}</p>}
+            {(z.decision?.warnings?.length ?? 0) > 0 && <p className="mt-3 text-xs text-amber-800">تنبيه: {z.decision.warnings.join("، ")}</p>}
           </article>)}
         </div>
         <section className="rounded-2xl border border-line bg-white p-5">
