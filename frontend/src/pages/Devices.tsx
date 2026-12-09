@@ -41,7 +41,7 @@ export default function Devices() {
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="sensor-list">
         {q.data?.sensors.map((s) => (
           <div key={s.key} className="rounded-xl border border-line bg-white p-4" data-testid={`sensor-${s.key}`}>
-            <div className="flex items-center justify-between"><b className="text-sm">{s.name}</b><span className={`rounded px-1.5 py-0.5 text-[11px] ${ST[s.status][1]}`}>{ST[s.status][0]}</span></div>
+            <div className="flex items-center justify-between"><b className="text-sm">{s.key === "flow" ? "حساس التدفق" : s.name}</b><span className={`rounded px-1.5 py-0.5 text-[11px] ${ST[s.status][1]}`}>{ST[s.status][0]}</span></div>
             <div className="num mt-2 text-xl">{s.value == null ? "—" : typeof s.value === "boolean" ? (s.value ? "تعمل" : "متوقفة") : s.value} <span className="text-xs text-moss">{s.unit}</span></div>
             <div className="mt-1 text-[11px] text-moss">آخر تحديث: {s.last_update ? fmtTime(s.last_update) : "لا توجد قراءة"}</div>
             <div className="text-[11px] text-moss">المعايرة: {CAL[s.calibration] ?? s.calibration} · الجودة: {s.quality === "ok" ? "سليمة" : s.quality === "no_data" ? "لا بيانات" : "قراءات غير صالحة مؤخرًا"}</div>
